@@ -3,8 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { PlayerView } from "@island-cases/shared";
 
 import styles from "./App.module.css";
-import { NetworkClient, type ConnectionStatus } from "./game/net/NetworkClient";
+import { NetworkClient, type ConnectionStatus, type FlowSnapshot } from "./game/net/NetworkClient";
 import { MatchScene, type SceneStats } from "./game/scenes/MatchScene";
+import { MatchOverlay } from "./game/ui/MatchOverlay";
 
 const STATUS_LABELS: Record<ConnectionStatus, string> = {
   idle: "EN ESPERA",
@@ -27,6 +28,24 @@ export default function App(): React.JSX.Element {
   const [statusMessage, setStatusMessage] = useState("");
   const [playerCount, setPlayerCount] = useState(0);
   const [stats, setStats] = useState<SceneStats>({ fps: 0, players: 0 });
+  const [flow, setFlow] = useState<FlowSnapshot | null>(null);
+  const [myVote, setMyVote] = useState<{ round: number; gameId: string } | null>(null);
+
+  const handleStart = useCallback((): void => {
+    networkRef.current?.sendStart();
+  }, []);
+
+  const handleVote = useCallback(
+    (gameId: string): void => {
+      networkRef.current?.sendVote(gameId);
+      setMyVote({ round: flow?.round ?? 0, gameId });
+    },
+    [flow?.round],
+  );
+
+  const handlePress = useCallback((): void => {
+    networkRef.current?.sendPress();
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -64,6 +83,7 @@ export default function App(): React.JSX.Element {
           scene.removePlayer(sessionId);
         },
         onPlayerCount: setPlayerCount,
+        onFlow: setFlow,
       });
       setJoined(true);
     } catch (error) {
@@ -88,6 +108,8 @@ export default function App(): React.JSX.Element {
     setStatusMessage("");
     setPlayerCount(0);
     setStats({ fps: 0, players: 0 });
+    setFlow(null);
+    setMyVote(null);
   }, []);
 
   return (
@@ -142,6 +164,18 @@ export default function App(): React.JSX.Element {
               <strong>{stats.players}</strong>
             </div>
           </aside>
+
+          {flow && (
+            <MatchOverlay
+              flow={flow}
+              playerCount={playerCount}
+              resultUrl={networkRef.current?.resultUrl ?? null}
+              myVote={myVote?.round === flow.round ? myVote.gameId : null}
+              onStart={handleStart}
+              onVote={handleVote}
+              onPress={handlePress}
+            />
+          )}
 
           <footer className={styles.footer}>
             <span>Salón principal · Mansión Blackwood</span>

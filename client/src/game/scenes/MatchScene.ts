@@ -1,5 +1,5 @@
 import { INPUT_SEND_RATE, PLAYER_SPEED, ROOM_BOUNDS } from "@island-cases/shared";
-import type { MatchStateView, PlayerView } from "@island-cases/shared";
+import type { MatchFlowView, PlayerView } from "@island-cases/shared";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import "@babylonjs/core/Culling/ray";
 import { Engine } from "@babylonjs/core/Engines/engine";
@@ -214,6 +214,16 @@ export class MatchScene {
       return;
     }
 
+    const self = this.localSessionId
+      ? this.network.state?.players.get(this.localSessionId)
+      : undefined;
+    const canMove = !self || self.status === "alive";
+    local.root.setEnabled(canMove);
+
+    if (!canMove) {
+      return;
+    }
+
     const axes = this.input.getAxes();
     const forward = this.camera.getForwardRay().direction;
     forward.y = 0;
@@ -291,7 +301,7 @@ export class MatchScene {
   }
 
   private syncRemotePlayers(dt: number): void {
-    const state: MatchStateView | null = this.network.state;
+    const state: MatchFlowView | null = this.network.state;
 
     if (!state) {
       return;
@@ -309,6 +319,8 @@ export class MatchScene {
       if (!player) {
         continue;
       }
+
+      entry.view.root.setEnabled(player.status === "alive");
 
       const target = new Vector3(player.x, 0, player.z);
       entry.view.root.position.copyFrom(Vector3.Lerp(entry.view.root.position, target, smoothing));
