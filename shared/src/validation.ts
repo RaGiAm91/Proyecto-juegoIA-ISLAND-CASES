@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { JoinOptions, PlayerInput } from "./protocol.js";
+import type { JoinOptions, MatchVote, PlayerInput } from "./protocol.js";
 
 export const playerInputSchema: z.ZodType<PlayerInput> = z.object({
   seq: z.number().int().nonnegative(),
@@ -17,3 +17,9 @@ export const joinOptionsSchema: z.ZodType<JoinOptions> = z.object({
     .max(20)
     .transform((name) => name.replace(/\s+/g, " ")),
 });
+
+export const matchVoteSchema: z.ZodType<MatchVote> = z.object({
+  gameId: z.string().min(1).max(32),
+});
+
+export const emptyPayloadSchema = z.union([z.undefined(), z.null(), z.object({}).strict()]);
