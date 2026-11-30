@@ -10,6 +10,8 @@ import { createCharacter, type CharacterView } from "../characters/CharacterView
 import { InputController } from "../input/InputController";
 import type { NetworkClient } from "../net/NetworkClient";
 import { buildTestRoom } from "../world/buildTestRoom";
+import { loadProps } from "../world/loadProps";
+import { MANSION_PROPS } from "../world/props";
 
 export interface SceneStats {
   fps: number;
@@ -22,6 +24,7 @@ interface CharacterEntry {
 }
 
 interface DebugSnapshot {
+  propsLoaded: number;
   local: { x: number; z: number } | null;
   remote: Array<{ sessionId: string; x: number; z: number }>;
 }
@@ -71,6 +74,7 @@ export class MatchScene {
     getSnapshot: (): DebugSnapshot => this.getDebugSnapshot(),
   };
 
+  private propsLoaded = 0;
   private localSessionId: string | null = null;
   private localView: CharacterView | null = null;
   private sendAccumulator = 0;
@@ -94,6 +98,9 @@ export class MatchScene {
     this.scene = new Scene(this.engine);
     this.scene.skipPointerMovePicking = true;
     buildTestRoom(this.scene);
+    void loadProps(this.scene, MANSION_PROPS).then((count) => {
+      this.propsLoaded = count;
+    });
 
     this.camera = new ArcRotateCamera(
       "third-person-camera",
@@ -290,6 +297,7 @@ export class MatchScene {
     }
 
     return {
+      propsLoaded: this.propsLoaded,
       local: this.localView
         ? {
             x: this.localView.root.position.x,
