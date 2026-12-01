@@ -1,5 +1,5 @@
 import { MAX_MATCH_PLAYERS, MIN_MATCH_PLAYERS, MINIGAME_IDS, NO_TEAM } from "@island-cases/shared";
-import type { MatchPhase, MatchResult, PlayerStatus, RoundRecord } from "@island-cases/shared";
+import type { FlowPhase, MatchResult, PlayerStatus, RoundRecord } from "@island-cases/shared";
 
 export interface MatchTimings {
   briefing: number;
@@ -39,7 +39,7 @@ export interface MatchFlowOptions {
   now?: () => Date;
 }
 
-const RUNNING_PHASES: ReadonlySet<MatchPhase> = new Set([
+const RUNNING_PHASES: ReadonlySet<FlowPhase> = new Set([
   "BRIEFING",
   "VOTE",
   "ROOM_COUNTDOWN",
@@ -49,7 +49,7 @@ const RUNNING_PHASES: ReadonlySet<MatchPhase> = new Set([
 ]);
 
 export class MatchFlow {
-  phase: MatchPhase = "LOBBY";
+  phase: FlowPhase = "LOBBY";
   timeLeft = 0;
   round = 0;
   voteOptions: string[] = [];
@@ -238,7 +238,7 @@ export class MatchFlow {
     }
   }
 
-  private setPhase(phase: MatchPhase, seconds: number): void {
+  private setPhase(phase: FlowPhase, seconds: number): void {
     this.phase = phase;
     this.timeLeft = seconds;
   }

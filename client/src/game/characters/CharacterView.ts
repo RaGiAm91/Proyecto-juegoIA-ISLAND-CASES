@@ -13,8 +13,11 @@ import "@babylonjs/core/Meshes/Builders/planeBuilder";
 import "@babylonjs/core/Meshes/Builders/sphereBuilder";
 import "@babylonjs/core/Meshes/Builders/torusBuilder";
 
+const DEAD_BODY_LIFT = 0.34;
+
 export interface CharacterView {
   root: TransformNode;
+  setAlive: (alive: boolean) => void;
   dispose: () => void;
 }
 
@@ -131,6 +134,8 @@ export function createCharacter(
   shadow.isPickable = false;
   shadow.parent = root;
 
+  const groundMeshes: Mesh[] = [shadow];
+
   if (isLocal) {
     const ring = MeshBuilder.CreateTorus(
       `local-ring-${name}`,
@@ -146,6 +151,7 @@ export function createCharacter(
     ring.position.y = 0.04;
     ring.isPickable = false;
     ring.parent = root;
+    groundMeshes.push(ring);
   }
 
   const nameplate = createNameplate(scene, name);
@@ -153,6 +159,15 @@ export function createCharacter(
 
   return {
     root,
+    setAlive: (alive: boolean) => {
+      root.scaling.y = alive ? 1 : 0.35;
+      root.rotation.z = alive ? 0 : -Math.PI / 2;
+      root.position.y = alive ? 0 : DEAD_BODY_LIFT;
+
+      for (const mesh of groundMeshes) {
+        mesh.setEnabled(alive);
+      }
+    },
     dispose: () => {
       root.dispose(false, true);
     },

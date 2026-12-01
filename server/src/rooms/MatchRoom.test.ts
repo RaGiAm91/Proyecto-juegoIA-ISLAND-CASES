@@ -1,5 +1,5 @@
 import { ROOM_NAME } from "@island-cases/shared";
-import type { MatchFlowView, MatchResult } from "@island-cases/shared";
+import type { MatchFlowView, MatchResult, MatchStateView } from "@island-cases/shared";
 import { Client, type Room } from "@colyseus/sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -10,8 +10,8 @@ const ENDPOINT = `http://localhost:${PORT}`;
 
 let server: typeof appServer;
 
-function view(room: Room): MatchFlowView {
-  return room.state as unknown as MatchFlowView;
+function view(room: Room): MatchFlowView & MatchStateView {
+  return room.state as unknown as MatchFlowView & MatchStateView;
 }
 
 async function waitFor(check: () => boolean, timeoutMs = 15000): Promise<void> {
@@ -50,33 +50,33 @@ describe("MatchRoom with bot clients", () => {
     }
 
     await waitFor(() => view(host).players?.size === 4);
-    expect(view(host).phase).toBe("LOBBY");
+    expect(view(host).flowPhase).toBe("LOBBY");
 
     const timers = bots.map((bot) =>
       setInterval(() => {
         const state = view(bot);
         const me = state.players?.get(bot.sessionId);
 
-        if (me?.status !== "alive") {
+        if (me?.flowStatus !== "alive") {
           return;
         }
 
-        if (state.phase === "VOTE" && state.voteOptions.length > 0) {
+        if (state.flowPhase === "VOTE" && state.voteOptions.length > 0) {
           bot.send("match:vote", { gameId: state.voteOptions[0] });
         }
 
-        if (state.phase === "ROOM_PLAY") {
+        if (state.flowPhase === "ROOM_PLAY") {
           bot.send("match:press");
         }
       }, 25),
     );
 
     host.send("match:start");
-    await waitFor(() => view(host).phase === "ENDED", 30000);
+    await waitFor(() => view(host).flowPhase === "ENDED", 30000);
     timers.forEach(clearInterval);
 
     const state = view(host);
-    const alive = [...state.players.values()].filter((player) => player.status === "alive");
+    const alive = [...state.players.values()].filter((player) => player.flowStatus === "alive");
     expect(alive).toHaveLength(1);
     expect(state.winnerName).toBe(alive[0]?.name);
 
@@ -103,10 +103,10 @@ describe("MatchRoom with bot clients", () => {
     const second = await new Client(ENDPOINT).joinOrCreate(ROOM_NAME, { name: "B" });
     await waitFor(() => view(first).players?.size === 2);
     first.send("match:start");
-    await waitFor(() => view(first).phase !== "LOBBY");
+    await waitFor(() => view(first).flowPhase !== "LOBBY");
 
     const late = await new Client(ENDPOINT).joinById(first.roomId, { name: "Late" });
-    await waitFor(() => view(late).players?.get(late.sessionId)?.status === "spectator");
+    await waitFor(() => view(late).players?.get(late.sessionId)?.flowStatus === "spectator");
 
     await Promise.all([first.leave(), second.leave(), late.leave()]);
   }, 20000);

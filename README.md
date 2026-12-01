@@ -28,17 +28,26 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-El test arranca servidor y cliente, abre dos contextos aislados, comprueba que ambos jugadores aparecen y verifica que el movimiento de uno se sincroniza en el otro.
+El test arranca servidor y cliente, abre dos contextos aislados, comprueba el emparejamiento, la cuenta atrás, el registro de una pista, el evento mortal, la sincronización de movimiento y la cámara de espectador.
 
 ## Controles
 
 - `WASD`: mover.
+- `E`: registrar una pista cercana.
 - Ratón: orbitar la cámara.
 - Rueda: zoom.
 
+## Ramas y CI
+
+- `ramon` y `adil`: cada push ejecuta build, lint, typecheck, tests y E2E. Si pasa, el commit se fusiona en `pruebas`.
+- `pruebas`: ejecuta la misma batería sobre la integración de ambas ramas. Si pasa, se fusiona en `main`.
+- Si el juego falla o alguna prueba no pasa, el commit permanece solo en su rama.
+
+El workflow está en `.github/workflows/ci.yml`.
+
 ## Estado
 
-Esta fase solo cubre la base 3D y el multijugador. La investigación, los eventos, el terror, la muerte, el espectador, el chat y la puntuación se añadirán por fases.
+Esta fase cubre la base 3D, el multijugador, el lobby por parejas, el registro de pistas, los eventos asociados, la muerte sin respawn y el espectador. El terror ambiental, el chat y la puntuación se añadirán por fases.
 
 ## Documentación
 

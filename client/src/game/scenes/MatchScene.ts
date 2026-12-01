@@ -1,9 +1,36 @@
-import { INPUT_SEND_RATE, PLAYER_SPEED, ROOM_BOUNDS } from "@island-cases/shared";
-import type { MatchFlowView, PlayerView } from "@island-cases/shared";
+import {
+  applyMovement,
+  CLUES,
+  findNearbyClue,
+  findNearbyHubInteractable,
+  HUB_INTERACTABLES,
+  INPUT_SEND_RATE,
+  lerpAngle,
+  LOCAL_CORRECTION_RATE,
+  LOCAL_CORRECTION_THRESHOLD,
+  MATCH_PHASES,
+  MANSION_OBSTACLES,
+  PLAYER_SPEED,
+  REMOTE_INTERPOLATION_RATE,
+  ROOM_BOUNDS,
+  smoothingFactor,
+} from "@island-cases/shared";
+import type {
+  ClueDefinition,
+  HubInteractable,
+  MatchStateView,
+  MovementAxes,
+  PlayerView,
+} from "@island-cases/shared";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
-import "@babylonjs/core/Culling/ray";
+import { Ray } from "@babylonjs/core/Culling/ray";
 import { Engine } from "@babylonjs/core/Engines/engine";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
+import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import "@babylonjs/core/Meshes/Builders/sphereBuilder";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Scene } from "@babylonjs/core/scene";
 
 import { createCharacter, type CharacterView } from "../characters/CharacterView";
@@ -18,6 +45,22 @@ export interface SceneStats {
   players: number;
 }
 
+export const CAMERA_FOLLOW = {
+  default: 0.7,
+  min: 0.3,
+  max: 1.5,
+  step: 0.05,
+} as const;
+
+const BASE_POINTER_SENSITIVITY = 0.002;
+const BASE_ANGULAR_SENSIBILITY_X = 1000;
+const DISABLED_ANGULAR_SENSIBILITY_Y = 1_000_000;
+const CAMERA_FIXED_BETA = 0.78;
+const BASE_CAMERA_FOLLOW_RATE = 9;
+const OCCLUSION_MIN_VISIBILITY = 0.28;
+const OCCLUSION_FADE_SECONDS = 0.18;
+const OCCLUSION_CLEARANCE = 0.25;
+
 interface CharacterEntry {
   view: CharacterView;
   isLocal: boolean;
@@ -25,13 +68,37 @@ interface CharacterEntry {
 
 interface DebugSnapshot {
   propsLoaded: number;
-  local: { x: number; z: number } | null;
-  remote: Array<{ sessionId: string; x: number; z: number }>;
+  local: {
+    x: number;
+    y: number;
+    z: number;
+    alive: boolean;
+    spectating: boolean;
+    spectatorTarget: string;
+  } | null;
+  authoritative: { x: number; z: number } | null;
+  remote: Array<{ sessionId: string; x: number; z: number; alive: boolean }>;
+  cameraTarget: { x: number; z: number } | null;
+  cameraAlpha: number;
+  cameraBeta: number;
+  cameraAngularSensibility: number;
+  cameraFollow: number;
+  occludedMeshes: string[];
 }
 
 type DebugWindow = Window & {
-  __islandCasesDebug?: { getSnapshot: () => DebugSnapshot };
+  __islandCasesDebug?: {
+    getSnapshot: () => DebugSnapshot;
+    setPlayerPosition: (x: number, z: number) => void;
+    setCameraAlpha: (alpha: number) => void;
+  };
 };
+
+export type InteractionFocus =
+  { kind: "clue"; clue: ClueDefinition } | { kind: "hub"; interactable: HubInteractable };
+
+type InteractionHandler = (focus: InteractionFocus | null) => void;
+type HubCloseHandler = () => void;
 
 const PALETTE = ["#5A1F26", "#1F3A2E", "#3B2A20", "#A8863F", "#6B4F3A", "#2E4057"];
 
@@ -45,39 +112,61 @@ function colorFor(sessionId: string): string {
   return PALETTE[Math.abs(hash) % PALETTE.length] ?? "#A8863F";
 }
 
-function lerpAngle(from: number, to: number, amount: number): number {
-  let difference = (to - from) % (Math.PI * 2);
-
-  if (difference > Math.PI) {
-    difference -= Math.PI * 2;
-  }
-
-  if (difference < -Math.PI) {
-    difference += Math.PI * 2;
-  }
-
-  return from + difference * amount;
-}
-
 export class MatchScene {
   private readonly engine: Engine;
   private readonly scene: Scene;
   private readonly camera: ArcRotateCamera;
-  private readonly input = new InputController();
+  private readonly input = new InputController(() => this.sendCurrentInput());
+  private propsLoaded = 0;
   private readonly characters = new Map<string, CharacterEntry>();
+  private readonly clueMarkers: Array<{
+    id: string;
+    mesh: ReturnType<typeof MeshBuilder.CreateSphere>;
+  }> = [];
+  private readonly hubMarkers: Array<{
+    id: string;
+    mesh: ReturnType<typeof MeshBuilder.CreateSphere>;
+  }> = [];
   private readonly onStats: (stats: SceneStats) => void;
+  private readonly onInteraction: InteractionHandler;
+  private readonly onHubClose: HubCloseHandler;
   private readonly resizeHandler = (): void => {
     this.engine.resize();
+  };
+  private readonly canvas: HTMLCanvasElement;
+  private readonly occluders: AbstractMesh[];
+  private lastPointer: { x: number; y: number } | null = null;
+  private readonly pointerMoveHandler = (event: PointerEvent): void => {
+    if (this.disposed || event.buttons !== 0) {
+      this.lastPointer = null;
+      return;
+    }
+
+    if (this.lastPointer) {
+      const deltaX = event.clientX - this.lastPointer.x;
+      this.camera.inertialAlphaOffset -= deltaX * BASE_POINTER_SENSITIVITY;
+    }
+
+    this.lastPointer = { x: event.clientX, y: event.clientY };
+  };
+  private readonly pointerLeaveHandler = (): void => {
+    this.lastPointer = null;
   };
 
   private readonly debugApi = {
     getSnapshot: (): DebugSnapshot => this.getDebugSnapshot(),
+    setPlayerPosition: (x: number, z: number): void => this.network.sendDebugSetPosition(x, z),
+    setCameraAlpha: (alpha: number): void => {
+      this.camera.alpha = alpha;
+      this.camera.inertialAlphaOffset = 0;
+    },
   };
 
-  private propsLoaded = 0;
   private localSessionId: string | null = null;
   private localView: CharacterView | null = null;
-  private sendAccumulator = 0;
+  private interactionBlocked = false;
+  private cameraFollow: number = CAMERA_FOLLOW.default;
+  private inputTimer: ReturnType<typeof setInterval> | null = null;
   private statsAccumulator = 0;
   private disposed = false;
 
@@ -85,8 +174,13 @@ export class MatchScene {
     canvas: HTMLCanvasElement,
     private readonly network: NetworkClient,
     onStats: (stats: SceneStats) => void,
+    onInteraction: InteractionHandler,
+    onHubClose: HubCloseHandler,
   ) {
     this.onStats = onStats;
+    this.onInteraction = onInteraction;
+    this.onHubClose = onHubClose;
+    this.canvas = canvas;
     this.engine = new Engine(canvas, true, {
       antialias: true,
       stencil: true,
@@ -101,22 +195,58 @@ export class MatchScene {
     void loadProps(this.scene, MANSION_PROPS).then((count) => {
       this.propsLoaded = count;
     });
+    this.occluders = this.scene.meshes.filter((mesh) => mesh.metadata?.occluder === true);
+
+    const markerMaterial = new StandardMaterial("clue-marker-material", this.scene);
+    markerMaterial.emissiveColor = Color3.FromHexString("#A8863F");
+    markerMaterial.disableLighting = true;
+
+    for (const clue of CLUES) {
+      const marker = MeshBuilder.CreateSphere(
+        `clue-marker-${clue.id}`,
+        { diameter: 0.16, segments: 8 },
+        this.scene,
+      );
+      marker.position.set(clue.x, 1.1, clue.z);
+      marker.material = markerMaterial;
+      this.clueMarkers.push({ id: clue.id, mesh: marker });
+    }
+
+    const hubMarkerMaterial = new StandardMaterial("hub-marker-material", this.scene);
+    hubMarkerMaterial.emissiveColor = Color3.FromHexString("#7FD1B9");
+    hubMarkerMaterial.disableLighting = true;
+
+    for (const interactable of HUB_INTERACTABLES) {
+      const marker = MeshBuilder.CreateSphere(
+        `hub-marker-${interactable.id}`,
+        { diameter: 0.2, segments: 8 },
+        this.scene,
+      );
+      marker.position.set(interactable.x, 1.35, interactable.z);
+      marker.material = hubMarkerMaterial;
+      this.hubMarkers.push({ id: interactable.id, mesh: marker });
+    }
 
     this.camera = new ArcRotateCamera(
       "third-person-camera",
       -Math.PI / 2,
-      1.08,
+      CAMERA_FIXED_BETA,
       6,
       new Vector3(0, 1.4, 0),
       this.scene,
     );
     this.camera.attachControl(canvas, true);
+    canvas.addEventListener("pointermove", this.pointerMoveHandler);
+    canvas.addEventListener("pointerleave", this.pointerLeaveHandler);
     this.camera.lowerRadiusLimit = 3.5;
     this.camera.upperRadiusLimit = 7.5;
-    this.camera.lowerBetaLimit = 0.6;
-    this.camera.upperBetaLimit = 1.25;
+    this.camera.lowerBetaLimit = CAMERA_FIXED_BETA;
+    this.camera.upperBetaLimit = CAMERA_FIXED_BETA;
     this.camera.wheelPrecision = 40;
     this.camera.panningSensibility = 0;
+    this.camera.angularSensibilityX = BASE_ANGULAR_SENSIBILITY_X;
+    this.camera.angularSensibilityY = DISABLED_ANGULAR_SENSIBILITY_Y;
+    this.camera.inertialBetaOffset = 0;
     this.camera.inertia = 0.72;
     this.camera.minZ = 0.1;
     this.camera.maxZ = 50;
@@ -128,6 +258,58 @@ export class MatchScene {
     }
 
     this.engine.runRenderLoop(() => this.render());
+
+    this.inputTimer = setInterval(() => this.sendCurrentInput(), 1000 / INPUT_SEND_RATE);
+  }
+
+  private sendCurrentInput(): void {
+    if (this.disposed || this.network.state?.phase !== MATCH_PHASES.PLAYING) {
+      return;
+    }
+
+    const localState = this.localSessionId
+      ? this.network.state?.players.get(this.localSessionId)
+      : undefined;
+
+    if (localState && !localState.alive) {
+      return;
+    }
+
+    const yaw = this.localView?.root.rotation.y ?? 0;
+
+    if (this.interactionBlocked) {
+      this.network.sendInput({ moveX: 0, moveZ: 0, yaw });
+      return;
+    }
+
+    const axes = this.getWorldAxes();
+    this.network.sendInput({ ...axes, yaw });
+  }
+
+  private getWorldAxes(): MovementAxes {
+    const axes = this.input.getAxes();
+
+    if (axes.moveX === 0 && axes.moveZ === 0) {
+      return axes;
+    }
+
+    const forward = this.camera.getForwardRay().direction;
+    forward.y = 0;
+
+    if (forward.lengthSquared() < 0.0001) {
+      forward.set(0, 0, 1);
+    } else {
+      forward.normalize();
+    }
+
+    const right = Vector3.Cross(Vector3.Up(), forward).normalize();
+    const desired = forward.scale(axes.moveZ).addInPlace(right.scale(axes.moveX));
+
+    if (desired.lengthSquared() > 0.0001) {
+      desired.normalize();
+    }
+
+    return { moveX: desired.x, moveZ: desired.z };
   }
 
   addPlayer(sessionId: string, player: PlayerView, isLocal: boolean): void {
@@ -169,6 +351,20 @@ export class MatchScene {
     }
   }
 
+  setInteractionBlocked(blocked: boolean): void {
+    this.interactionBlocked = blocked;
+
+    if (blocked) {
+      this.input.consumeInteract();
+      this.onInteraction(null);
+    }
+  }
+
+  setCameraFollow(value: number): void {
+    const clamped = Math.min(CAMERA_FOLLOW.max, Math.max(CAMERA_FOLLOW.min, value));
+    this.cameraFollow = Number.isFinite(clamped) ? clamped : CAMERA_FOLLOW.default;
+  }
+
   dispose(): void {
     if (this.disposed) {
       return;
@@ -176,7 +372,15 @@ export class MatchScene {
 
     this.disposed = true;
     this.engine.stopRenderLoop();
+
+    if (this.inputTimer) {
+      clearInterval(this.inputTimer);
+      this.inputTimer = null;
+    }
+
     window.removeEventListener("resize", this.resizeHandler);
+    this.canvas.removeEventListener("pointermove", this.pointerMoveHandler);
+    this.canvas.removeEventListener("pointerleave", this.pointerLeaveHandler);
     this.input.dispose();
 
     if ((window as DebugWindow).__islandCasesDebug === this.debugApi) {
@@ -192,15 +396,35 @@ export class MatchScene {
     this.engine.dispose();
   }
 
+  private updateOcclusion(dt: number): void {
+    const ray = Ray.CreateNewFromTo(this.camera.position, this.camera.target);
+    const targetDistance = Vector3.Distance(this.camera.position, this.camera.target);
+    const step = dt / OCCLUSION_FADE_SECONDS;
+
+    for (const mesh of this.occluders) {
+      const hit = ray.intersectsMesh(mesh, false);
+      const blocking = hit.hit && hit.distance < targetDistance - OCCLUSION_CLEARANCE;
+      const destination = blocking ? OCCLUSION_MIN_VISIBILITY : 1;
+      const current = mesh.visibility;
+
+      mesh.visibility =
+        Math.abs(destination - current) <= step
+          ? destination
+          : current + Math.sign(destination - current) * step;
+    }
+  }
+
   private render(): void {
     if (this.disposed) {
       return;
     }
 
-    const dt = Math.min(this.engine.getDeltaTime() / 1000, 0.05);
+    const dt = Math.min(this.engine.getDeltaTime() / 1000, 0.25);
 
     this.updateLocal(dt);
     this.syncRemotePlayers(dt);
+    this.syncClueMarkers();
+    this.updateOcclusion(dt);
     this.scene.render();
 
     this.statsAccumulator += dt;
@@ -214,6 +438,13 @@ export class MatchScene {
     }
   }
 
+  private followCameraTarget(x: number, z: number, dt: number): void {
+    const smoothing = smoothingFactor(BASE_CAMERA_FOLLOW_RATE * this.cameraFollow, dt);
+    const destination = new Vector3(x, 1.4, z);
+
+    this.camera.target.copyFrom(Vector3.Lerp(this.camera.target, destination, smoothing));
+  }
+
   private updateLocal(dt: number): void {
     const local = this.localView;
 
@@ -221,68 +452,130 @@ export class MatchScene {
       return;
     }
 
-    const self = this.localSessionId
-      ? this.network.state?.players.get(this.localSessionId)
-      : undefined;
-    const canMove = !self || self.status === "alive";
-    local.root.setEnabled(canMove);
+    if (this.interactionBlocked) {
+      this.input.consumeInteract();
 
-    if (!canMove) {
+      if (this.input.consumeCancel()) {
+        this.onHubClose();
+      }
+
+      this.followCameraTarget(local.root.position.x, local.root.position.z, dt);
       return;
-    }
-
-    const axes = this.input.getAxes();
-    const forward = this.camera.getForwardRay().direction;
-    forward.y = 0;
-
-    if (forward.lengthSquared() < 0.0001) {
-      forward.set(0, 0, 1);
-    } else {
-      forward.normalize();
-    }
-
-    const right = Vector3.Cross(Vector3.Up(), forward).normalize();
-    const desired = forward.scale(axes.moveZ).addInPlace(right.scale(axes.moveX));
-
-    if (desired.lengthSquared() > 0.0001) {
-      desired.normalize();
-      local.root.rotation.y = Math.atan2(desired.x, desired.z);
-      local.root.position.addInPlace(desired.scale(PLAYER_SPEED * dt));
-      local.root.position.x = Math.min(ROOM_BOUNDS, Math.max(-ROOM_BOUNDS, local.root.position.x));
-      local.root.position.z = Math.min(ROOM_BOUNDS, Math.max(-ROOM_BOUNDS, local.root.position.z));
     }
 
     const authoritative = this.localSessionId
       ? this.network.state?.players.get(this.localSessionId)
       : undefined;
+    const isDead = authoritative?.alive === false;
+
+    local.setAlive(!isDead);
+
+    if (isDead) {
+      this.input.consumeInteract();
+      this.onInteraction(null);
+      this.followSpectatorTarget(dt);
+      return;
+    }
+
+    if (this.network.state?.phase !== MATCH_PHASES.PLAYING) {
+      this.input.consumeInteract();
+      this.onInteraction(null);
+      this.followCameraTarget(local.root.position.x, local.root.position.z, dt);
+      return;
+    }
+
+    const axes = this.getWorldAxes();
+
+    if (axes.moveX !== 0 || axes.moveZ !== 0) {
+      local.root.rotation.y = Math.atan2(axes.moveX, axes.moveZ);
+      applyMovement(local.root.position, axes, PLAYER_SPEED, dt, ROOM_BOUNDS, MANSION_OBSTACLES);
+    }
 
     if (authoritative) {
       const errorX = authoritative.x - local.root.position.x;
       const errorZ = authoritative.z - local.root.position.z;
 
-      if (errorX * errorX + errorZ * errorZ > 0.75 * 0.75) {
-        const correction = 1 - Math.exp(-8 * dt);
+      const thresholdSquared = LOCAL_CORRECTION_THRESHOLD * LOCAL_CORRECTION_THRESHOLD;
+
+      if (errorX * errorX + errorZ * errorZ > thresholdSquared) {
+        const correction = smoothingFactor(LOCAL_CORRECTION_RATE, dt);
         local.root.position.x += errorX * correction;
         local.root.position.z += errorZ * correction;
       }
     }
 
-    this.camera.target.copyFrom(local.root.position);
-    this.camera.target.y += 1.4;
-    this.sendAccumulator += dt;
+    this.followCameraTarget(local.root.position.x, local.root.position.z, dt);
 
-    if (this.sendAccumulator >= 1 / INPUT_SEND_RATE) {
-      this.sendAccumulator %= 1 / INPUT_SEND_RATE;
-      this.network.sendInput({
-        moveX: axes.moveX,
-        moveZ: axes.moveZ,
-        yaw: local.root.rotation.y,
-      });
+    this.input.consumeCancel();
+
+    const promptPosition = authoritative ?? local.root.position;
+    const nearbyHub = findNearbyHubInteractable(promptPosition.x, promptPosition.z);
+    const nearbyClue = nearbyHub ? null : findNearbyClue(promptPosition.x, promptPosition.z);
+    const focus: InteractionFocus | null = nearbyHub
+      ? { kind: "hub", interactable: nearbyHub }
+      : nearbyClue
+        ? { kind: "clue", clue: nearbyClue }
+        : null;
+    const shouldInteract = this.input.consumeInteract();
+    this.onInteraction(focus);
+
+    if (!shouldInteract) {
+      return;
+    }
+
+    if (nearbyHub) {
+      this.network.sendHubInteract(nearbyHub.id);
+    } else if (nearbyClue) {
+      this.network.sendInspect(nearbyClue.id);
+    }
+  }
+
+  private followSpectatorTarget(dt: number): void {
+    const state = this.network.state;
+    const localState = this.localSessionId ? state?.players.get(this.localSessionId) : undefined;
+    const targetId = localState?.spectatorTarget;
+    const targetPlayer = targetId ? state?.players.get(targetId) : undefined;
+    const targetView = targetId ? this.characters.get(targetId) : undefined;
+
+    let destination: { x: number; z: number } | null = null;
+
+    if (targetPlayer) {
+      destination = { x: targetPlayer.x, z: targetPlayer.z };
+    } else if (targetView) {
+      destination = {
+        x: targetView.view.root.position.x,
+        z: targetView.view.root.position.z,
+      };
+    } else if (this.localView) {
+      destination = {
+        x: this.localView.root.position.x,
+        z: this.localView.root.position.z,
+      };
+    }
+
+    if (!destination) {
+      return;
+    }
+
+    this.followCameraTarget(destination.x, destination.z, dt);
+  }
+
+  private syncClueMarkers(): void {
+    const state = this.network.state;
+    const localTeam = this.localSessionId
+      ? state?.players.get(this.localSessionId)?.team
+      : undefined;
+    const discovered =
+      localTeam === undefined ? [] : (state?.teams.get(String(localTeam))?.discoveredClues ?? []);
+
+    for (const marker of this.clueMarkers) {
+      marker.mesh.setEnabled(!discovered.includes(marker.id));
     }
   }
 
   private getDebugSnapshot(): DebugSnapshot {
     const remote: DebugSnapshot["remote"] = [];
+    const state = this.network.state;
 
     for (const [sessionId, entry] of this.characters) {
       if (entry.isLocal) {
@@ -293,29 +586,53 @@ export class MatchScene {
         sessionId,
         x: entry.view.root.position.x,
         z: entry.view.root.position.z,
+        alive: state?.players.get(sessionId)?.alive ?? true,
       });
     }
+
+    const authoritative = this.localSessionId ? state?.players.get(this.localSessionId) : undefined;
 
     return {
       propsLoaded: this.propsLoaded,
       local: this.localView
         ? {
             x: this.localView.root.position.x,
+            y: this.localView.root.position.y,
             z: this.localView.root.position.z,
+            alive: authoritative?.alive ?? true,
+            spectating: authoritative?.spectating ?? false,
+            spectatorTarget: authoritative?.spectatorTarget ?? "",
+          }
+        : null,
+      authoritative: authoritative
+        ? {
+            x: authoritative.x,
+            z: authoritative.z,
           }
         : null,
       remote,
+      cameraTarget: {
+        x: this.camera.target.x,
+        z: this.camera.target.z,
+      },
+      cameraAlpha: this.camera.alpha,
+      cameraBeta: this.camera.beta,
+      cameraAngularSensibility: this.camera.angularSensibilityX,
+      cameraFollow: this.cameraFollow,
+      occludedMeshes: this.occluders
+        .filter((mesh) => mesh.visibility < 0.9)
+        .map((mesh) => mesh.name),
     };
   }
 
   private syncRemotePlayers(dt: number): void {
-    const state: MatchFlowView | null = this.network.state;
+    const state: MatchStateView | null = this.network.state;
 
     if (!state) {
       return;
     }
 
-    const smoothing = 1 - Math.exp(-12 * dt);
+    const smoothing = smoothingFactor(REMOTE_INTERPOLATION_RATE, dt);
 
     for (const [sessionId, entry] of this.characters) {
       if (entry.isLocal) {
@@ -328,8 +645,6 @@ export class MatchScene {
         continue;
       }
 
-      entry.view.root.setEnabled(player.status === "alive");
-
       const target = new Vector3(player.x, 0, player.z);
       entry.view.root.position.copyFrom(Vector3.Lerp(entry.view.root.position, target, smoothing));
       entry.view.root.rotation.y = lerpAngle(
@@ -337,6 +652,7 @@ export class MatchScene {
         player.rotation,
         smoothing,
       );
+      entry.view.setAlive(player.alive);
     }
   }
 }

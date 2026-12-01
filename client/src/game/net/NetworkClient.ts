@@ -1,5 +1,18 @@
-import { ROOM_NAME } from "@island-cases/shared";
-import type { MatchFlowView, PlayerInput, PlayerStatus, PlayerView } from "@island-cases/shared";
+import {
+  CLIENT_MESSAGES,
+  DEFAULT_SERVER_PORT,
+  ROOM_NAME,
+  SERVER_MESSAGES,
+} from "@island-cases/shared";
+import type {
+  HubPanelPayload,
+  MatchFlowView,
+  MatchStateView,
+  PlayerInput,
+  PlayerStatus,
+  PlayerView,
+  TeamView,
+} from "@island-cases/shared";
 import { Callbacks, Client, CloseCode, type Room } from "@colyseus/sdk";
 
 export type ConnectionStatus =
@@ -28,6 +41,29 @@ export interface NetworkEvents {
   onPlayerRemove: (sessionId: string) => void;
   onPlayerCount: (count: number) => void;
   onFlow?: (flow: FlowSnapshot) => void;
+  onMatchState: (state: MatchStateView) => void;
+  onHubPanel: (panel: HubPanelPayload) => void;
+}
+
+function snapshotState(state: MatchStateView): MatchStateView {
+  const players = new Map<string, PlayerView>();
+  const teams = new Map<string, TeamView>();
+
+  for (const [sessionId, player] of state.players) {
+    players.set(sessionId, { ...player });
+  }
+
+  for (const [teamId, team] of state.teams) {
+    teams.set(teamId, { discoveredClues: [...team.discoveredClues] });
+  }
+
+  return {
+    phase: state.phase,
+    countdown: state.countdown,
+    players,
+    teams,
+    eventLog: [...state.eventLog],
+  };
 }
 
 function resolveServerUrl(): string {
@@ -40,7 +76,7 @@ function resolveServerUrl(): string {
   const host = window.location.hostname || "localhost";
   const protocol = window.location.protocol === "https:" ? "https:" : "http:";
 
-  return `${protocol}//${host}:2567`;
+  return `${protocol}//${host}:${DEFAULT_SERVER_PORT}`;
 }
 
 export class NetworkClient {
@@ -52,14 +88,14 @@ export class NetworkClient {
     return this.room?.sessionId ?? null;
   }
 
-  get state(): MatchFlowView | null {
-    const state = this.room?.state as Partial<MatchFlowView> | undefined;
+  get state(): (MatchStateView & MatchFlowView) | null {
+    const state = this.room?.state as Partial<MatchStateView & MatchFlowView> | undefined;
 
-    if (!state?.players) {
+    if (!state?.players || !state.teams || !state.eventLog) {
       return null;
     }
 
-    return state as MatchFlowView;
+    return state as MatchStateView & MatchFlowView;
   }
 
   get resultUrl(): string | null {
@@ -92,10 +128,24 @@ export class NetworkClient {
         syncPlayerCount();
       });
 
+      room.onMessage(SERVER_MESSAGES.HUB_PANEL, (payload: HubPanelPayload) => {
+        events.onHubPanel(payload);
+      });
+
       room.onStateChange((state) => {
-        const view = state as Partial<MatchFlowView>;
+        const view = state as Partial<MatchStateView & MatchFlowView>;
         events.onPlayerCount(view.players?.size ?? 0);
         this.emitFlow(events);
+
+        if (
+          view.players &&
+          view.teams &&
+          view.eventLog &&
+          view.phase &&
+          typeof view.countdown === "number"
+        ) {
+          events.onMatchState(snapshotState(view as MatchStateView));
+        }
       });
 
       room.onDrop(() => {
@@ -118,6 +168,10 @@ export class NetworkClient {
       events.onStatus("connected");
       events.onPlayerCount(this.state?.players.size ?? 0);
       this.emitFlow(events);
+
+      if (this.state) {
+        events.onMatchState(snapshotState(this.state));
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : "No se pudo conectar";
       events.onStatus("error", message);
@@ -132,7 +186,23 @@ export class NetworkClient {
     }
 
     this.sequence += 1;
-    this.room.send("player:input", { ...input, seq: this.sequence });
+    this.room.send(CLIENT_MESSAGES.PLAYER_INPUT, { ...input, seq: this.sequence });
+  }
+
+  sendReady(ready: boolean): void {
+    this.room?.send(CLIENT_MESSAGES.LOBBY_READY, { ready });
+  }
+
+  sendInspect(clueId: string): void {
+    this.room?.send(CLIENT_MESSAGES.CLUE_INSPECT, { clueId });
+  }
+
+  sendHubInteract(interactableId: string): void {
+    this.room?.send(CLIENT_MESSAGES.HUB_INTERACT, { interactableId });
+  }
+
+  sendDebugSetPosition(x: number, z: number): void {
+    this.room?.send(CLIENT_MESSAGES.DEBUG_SET_POSITION, { x, z });
   }
 
   sendStart(): void {
@@ -158,15 +228,15 @@ export class NetworkClient {
     let aliveCount = 0;
 
     for (const player of state.players.values()) {
-      if (player.status === "alive") {
+      if (player.flowStatus === "alive") {
         aliveCount += 1;
       }
     }
 
     const snapshot: FlowSnapshot = {
       matchId: state.matchId ?? "",
-      phase: state.phase ?? "LOBBY",
-      secondsLeft: state.secondsLeft ?? 0,
+      phase: state.flowPhase ?? "LOBBY",
+      secondsLeft: state.flowSeconds ?? 0,
       round: state.round ?? 0,
       gameId: state.gameId ?? "",
       voteOptions: Array.from(state.voteOptions ?? []),
@@ -176,8 +246,8 @@ export class NetworkClient {
       winnerTeam: state.winnerTeam ?? -1,
       winnerName: state.winnerName ?? "",
       aliveCount,
-      myStatus: me?.status ?? "spectator",
-      myTeam: me?.team ?? -1,
+      myStatus: me?.flowStatus ?? "spectator",
+      myTeam: me?.flowTeam ?? -1,
     };
     const key = JSON.stringify(snapshot);
 
