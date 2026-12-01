@@ -15,6 +15,14 @@ We credit the authors anyway. Files live in `client/public/models/<id>/` as glTF
 | Marble Bust 01        | Rico Cilliers         | https://polyhaven.com/a/marble_bust_01       |
 | Lantern 01            | Rajil Jose Macatangay | https://polyhaven.com/a/Lantern_01           |
 | Magnifying Glass 01   | Nazar Borodavka       | https://polyhaven.com/a/magnifying_glass_01  |
+| Boulder 01            | Rico Cilliers         | https://polyhaven.com/a/boulder_01           |
+
+## Textures
+
+Poly Haven, CC0, 1K diffuse maps in `client/public/textures/`:
+
+- Aerial Beach 01 (Rob Tuytel): https://polyhaven.com/a/aerial_beach_01
+- Forest Ground 04 (Rob Tuytel, Rico Cilliers): https://polyhaven.com/a/forest_ground_04
 
 ## Adding assets
 

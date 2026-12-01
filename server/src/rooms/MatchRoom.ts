@@ -14,6 +14,8 @@ import {
   hubInteractSchema,
   buildHubPanelPayload,
   inspectSchema,
+  isInStartRoom,
+  islandSpawnPoint,
   isClueInRange,
   isHubInteractableInRange,
   joinOptionsSchema,
@@ -23,7 +25,6 @@ import {
   MAX_PLAYERS,
   playerInputSchema,
   PLAYER_SPEED,
-  readySchema,
   ROOM_BOUNDS,
   SERVER_MESSAGES,
   TICK_RATE,
@@ -35,21 +36,12 @@ import type {
   JoinOptions,
   MatchVote,
   PlayerInput,
-  ReadyPayload,
 } from "@island-cases/shared";
 import { Room, type Client, type CloseCode, validate } from "colyseus";
 
 import { DEFAULT_TIMINGS, MatchFlow, type MatchTimings } from "../gameplay/matchFlow.js";
 import { storeMatchResult } from "../gameplay/matchResults.js";
 import { MatchState, PlayerState, TeamState } from "./schema/MatchState.js";
-
-const SPAWN_X = [-7, -3.5, -1, 2.5, 6];
-const SPAWN_Z = [-6, -3, 2.5, 5.5];
-
-const SPAWN_POINTS = Array.from({ length: 20 }, (_, index) => ({
-  x: SPAWN_X[index % SPAWN_X.length] ?? 0,
-  z: SPAWN_Z[Math.floor(index / SPAWN_X.length)] ?? 0,
-}));
 
 function scaledTimings(): MatchTimings {
   const scale = Number(process.env.MATCH_TIME_SCALE ?? "1");
@@ -77,7 +69,7 @@ export class MatchRoom extends Room {
       (client: Client, input: PlayerInput) => {
         const player = this.state.players.get(client.sessionId);
 
-        if (this.state.phase !== MATCH_PHASES.PLAYING || !player?.connected || !player.alive) {
+        if (!player?.connected || !player.alive) {
           return;
         }
 
@@ -89,19 +81,6 @@ export class MatchRoom extends Room {
 
         this.lastSequences.set(client.sessionId, input.seq);
         this.lastInputs.set(client.sessionId, input);
-      },
-    ),
-    [CLIENT_MESSAGES.LOBBY_READY]: validate(
-      readySchema,
-      (client: Client, payload: ReadyPayload) => {
-        const player = this.state.players.get(client.sessionId);
-
-        if (!player) {
-          return;
-        }
-
-        player.ready = payload.ready;
-        this.updateLobby();
       },
     ),
     [CLIENT_MESSAGES.CLUE_INSPECT]: validate(
@@ -172,7 +151,7 @@ export class MatchRoom extends Room {
 
         const player = this.state.players.get(client.sessionId);
 
-        if (this.state.phase !== MATCH_PHASES.PLAYING || !player?.connected || !player.alive) {
+        if (!player?.connected || !player.alive) {
           return;
         }
 
@@ -202,12 +181,12 @@ export class MatchRoom extends Room {
     const parsed = joinOptionsSchema.safeParse(options);
     const name = parsed.success ? parsed.data.name : DEFAULT_PLAYER_NAME;
     const index = this.state.players.size;
-    const spawn = SPAWN_POINTS[index % SPAWN_POINTS.length] ?? SPAWN_POINTS[0];
+    const spawn = islandSpawnPoint(index);
 
     const player = new PlayerState();
     player.name = name;
-    player.x = spawn?.x ?? 0;
-    player.z = spawn?.z ?? 0;
+    player.x = spawn.x;
+    player.z = spawn.z;
     player.team = assignTeam(index);
 
     const flowPlayer = this.flow.addPlayer(client.sessionId, name);
@@ -344,20 +323,27 @@ export class MatchRoom extends Room {
     this.flow.update(dt);
     this.syncFlow();
 
+    this.moveAndGather(dt);
+
     if (this.state.phase === MATCH_PHASES.COUNTDOWN) {
       this.state.countdown = Math.max(0, this.state.countdown - dt);
 
       if (this.state.countdown === 0) {
         this.state.phase = MATCH_PHASES.PLAYING;
+        this.startFlow();
       }
-
-      return;
     }
+  }
 
-    if (this.state.phase !== MATCH_PHASES.PLAYING) {
-      return;
+  private startFlow(): void {
+    for (const [sessionId, player] of this.state.players) {
+      if (player.connected && this.flow.start(sessionId)) {
+        return;
+      }
     }
+  }
 
+  private moveAndGather(dt: number): void {
     for (const [sessionId, player] of this.state.players) {
       if (!player.connected || !player.alive) {
         continue;
@@ -371,6 +357,15 @@ export class MatchRoom extends Room {
 
       applyMovement(player, input, PLAYER_SPEED, dt, ROOM_BOUNDS, MANSION_OBSTACLES);
       player.rotation = input.yaw;
+
+      if (this.state.phase !== MATCH_PHASES.PLAYING) {
+        const inside = isInStartRoom(player.x, player.z);
+
+        if (player.ready !== inside) {
+          player.ready = inside;
+          this.updateLobby();
+        }
+      }
     }
   }
 

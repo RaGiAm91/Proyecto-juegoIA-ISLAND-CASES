@@ -165,7 +165,6 @@ export default function App(): React.JSX.Element {
   const phase = matchState?.phase ?? MATCH_PHASES.WAITING;
   const countdown = matchState?.countdown ?? 0;
   const localPlayer = matchState?.players.get(networkRef.current?.sessionId ?? "");
-  const localReady = localPlayer?.ready ?? false;
   const teams = Array.from({ length: MAX_TEAMS }, (_, index) => ({
     index,
     members: [...(matchState?.players.values() ?? [])].filter((player) => player.team === index),
@@ -221,7 +220,7 @@ export default function App(): React.JSX.Element {
               <p className={styles.lobbyPhase}>
                 {phase === MATCH_PHASES.COUNTDOWN
                   ? `SALIDA EN ${Math.ceil(countdown)}`
-                  : "ESPERANDO PAREJAS COMPLETAS"}
+                  : "ENTRA EN EL SALÓN PRINCIPAL PARA EMPEZAR"}
               </p>
               <div className={styles.teams}>
                 {teams.map((team) => (
@@ -235,15 +234,10 @@ export default function App(): React.JSX.Element {
                   </div>
                 ))}
               </div>
-              <button
-                type="button"
-                className={styles.readyButton}
-                data-testid="ready-button"
-                aria-pressed={localReady}
-                onClick={() => networkRef.current?.sendReady(!localReady)}
-              >
-                {localReady ? "Cancelar listo" : "Listo"}
-              </button>
+              <p className={styles.hint}>
+                Cruza la puerta de la mansión. La partida empieza cuando todas las parejas estén
+                dentro del salón.
+              </p>
             </section>
           )}
 
@@ -430,7 +424,7 @@ export default function App(): React.JSX.Element {
             </div>
           </aside>
 
-          {flow && (
+          {flow && flow.phase !== "LOBBY" && (
             <MatchOverlay
               flow={flow}
               playerCount={playerCount}

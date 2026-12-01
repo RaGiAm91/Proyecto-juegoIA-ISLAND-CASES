@@ -36,9 +36,10 @@ import { Scene } from "@babylonjs/core/scene";
 import { createCharacter, type CharacterView } from "../characters/CharacterView";
 import { InputController } from "../input/InputController";
 import type { NetworkClient } from "../net/NetworkClient";
+import { buildIsland, buildTrees } from "../world/buildIsland";
 import { buildTestRoom } from "../world/buildTestRoom";
 import { loadProps } from "../world/loadProps";
-import { MANSION_PROPS } from "../world/props";
+import { ISLAND_PROPS, ISLAND_TREES, MANSION_PROPS } from "../world/props";
 
 export interface SceneStats {
   fps: number;
@@ -192,7 +193,9 @@ export class MatchScene {
     this.scene = new Scene(this.engine);
     this.scene.skipPointerMovePicking = true;
     buildTestRoom(this.scene);
-    void loadProps(this.scene, MANSION_PROPS).then((count) => {
+    buildIsland(this.scene);
+    buildTrees(this.scene, ISLAND_TREES);
+    void loadProps(this.scene, [...MANSION_PROPS, ...ISLAND_PROPS]).then((count) => {
       this.propsLoaded = count;
     });
     this.occluders = this.scene.meshes.filter((mesh) => mesh.metadata?.occluder === true);
@@ -263,7 +266,7 @@ export class MatchScene {
   }
 
   private sendCurrentInput(): void {
-    if (this.disposed || this.network.state?.phase !== MATCH_PHASES.PLAYING) {
+    if (this.disposed || !this.network.state) {
       return;
     }
 
@@ -477,13 +480,6 @@ export class MatchScene {
       return;
     }
 
-    if (this.network.state?.phase !== MATCH_PHASES.PLAYING) {
-      this.input.consumeInteract();
-      this.onInteraction(null);
-      this.followCameraTarget(local.root.position.x, local.root.position.z, dt);
-      return;
-    }
-
     const axes = this.getWorldAxes();
 
     if (axes.moveX !== 0 || axes.moveZ !== 0) {
@@ -507,6 +503,12 @@ export class MatchScene {
     this.followCameraTarget(local.root.position.x, local.root.position.z, dt);
 
     this.input.consumeCancel();
+
+    if (this.network.state?.phase !== MATCH_PHASES.PLAYING) {
+      this.input.consumeInteract();
+      this.onInteraction(null);
+      return;
+    }
 
     const promptPosition = authoritative ?? local.root.position;
     const nearbyHub = findNearbyHubInteractable(promptPosition.x, promptPosition.z);

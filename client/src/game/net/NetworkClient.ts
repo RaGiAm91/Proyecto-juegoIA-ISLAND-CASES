@@ -189,10 +189,6 @@ export class NetworkClient {
     this.room.send(CLIENT_MESSAGES.PLAYER_INPUT, { ...input, seq: this.sequence });
   }
 
-  sendReady(ready: boolean): void {
-    this.room?.send(CLIENT_MESSAGES.LOBBY_READY, { ready });
-  }
-
   sendInspect(clueId: string): void {
     this.room?.send(CLIENT_MESSAGES.CLUE_INSPECT, { clueId });
   }

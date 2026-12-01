@@ -33,7 +33,8 @@ export const MANSION_ZONES: readonly MansionZone[] = [
 
 export const MANSION_WALLS: readonly MansionWall[] = [
   { id: "exterior-north", kind: "exterior", minX: -10, maxX: 10, minZ: 9.75, maxZ: 10.25 },
-  { id: "exterior-south", kind: "exterior", minX: -10, maxX: 10, minZ: -10.25, maxZ: -9.75 },
+  { id: "exterior-south-west", kind: "exterior", minX: -10, maxX: -9, minZ: -10.25, maxZ: -9.75 },
+  { id: "exterior-south-east", kind: "exterior", minX: -5, maxX: 10, minZ: -10.25, maxZ: -9.75 },
   { id: "exterior-west", kind: "exterior", minX: -10.25, maxX: -9.75, minZ: -10, maxZ: 10 },
   { id: "exterior-east", kind: "exterior", minX: 9.75, maxX: 10.25, minZ: -10, maxZ: 10 },
   {

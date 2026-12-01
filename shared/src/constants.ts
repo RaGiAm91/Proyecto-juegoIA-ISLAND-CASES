@@ -10,7 +10,8 @@ export const TICK_RATE = 20;
 export const INPUT_SEND_RATE = 30;
 
 export const PLAYER_SPEED = 4;
-export const ROOM_BOUNDS = 9;
+export const ROOM_BOUNDS = 40;
+export const ISLAND_RADIUS = 36;
 export const PLAYER_HEIGHT = 1.8;
 export const PLAYER_RADIUS = 0.35;
 export const INTERACTION_RADIUS = 1.6;

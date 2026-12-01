@@ -88,6 +88,6 @@ describe("debug position contract", () => {
   });
 
   it("rejects positions outside room bounds", () => {
-    expect(debugSetPositionSchema.safeParse({ x: 20, z: 0 }).success).toBe(false);
+    expect(debugSetPositionSchema.safeParse({ x: 50, z: 0 }).success).toBe(false);
   });
 });

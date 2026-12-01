@@ -49,9 +49,8 @@ async function join(page: Page, name: string): Promise<void> {
   await expect(page.getByText("EN LÍNEA", { exact: true })).toBeVisible();
 }
 
-async function readyUp(page: Page): Promise<void> {
-  await page.getByTestId("ready-button").click();
-  await expect(page.getByTestId("ready-button")).toHaveAttribute("aria-pressed", "true");
+async function enterStartRoom(page: Page, target: { x: number; z: number }): Promise<void> {
+  await setPlayerPosition(page, target);
 }
 
 function distanceTo(point: { x: number; z: number }, target: { x: number; z: number }): number {
@@ -111,8 +110,12 @@ test("dos investigadores forman pareja, registran una pista, mueren y espectan",
   await expect(pageA.getByTestId("lobby")).toContainText("Borges");
   await expect(pageA.getByTestId("lobby")).toContainText("EQUIPO 01");
 
-  await readyUp(pageA);
-  await readyUp(pageB);
+  const spawnA = (await readSnapshot(pageA)).authoritative;
+  expect(spawnA?.z).toBeLessThan(-12);
+
+  await enterStartRoom(pageA, { x: 0, z: 5 });
+  await expect(pageA.getByTestId("lobby")).toHaveAttribute("data-phase", "WAITING");
+  await enterStartRoom(pageB, { x: 1, z: 5 });
 
   await expect
     .poll(async () => pageA.getByTestId("match-phase").getAttribute("data-phase"), {
