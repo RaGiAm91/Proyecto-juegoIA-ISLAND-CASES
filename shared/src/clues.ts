@@ -29,7 +29,7 @@ export const CLUES: readonly ClueDefinition[] = [
     id: "table-ledger",
     title: "Libro de cuentas",
     detail:
-      "El registro de la mansión anota una cena para seis personas, pero solo hay cuatro sillas.",
+      "El registro de la mansión anota una partida para seis personas, pero solo hay cuatro sillas.",
     x: 0,
     z: 2.8,
   },

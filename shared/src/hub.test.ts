@@ -6,6 +6,7 @@ import {
   buildHubPanelPayload,
   findNearbyHubInteractable,
   HUB_DESTINATIONS,
+  HUB_DOOR_SIGNS,
   HUB_INTERACTABLES,
   isHubInteractableInRange,
 } from "./hub.js";
@@ -64,5 +65,11 @@ describe("HUB_INTERACTABLES", () => {
       events: 2,
     });
     expect(panel.destinations).toEqual(HUB_DESTINATIONS);
+  });
+});
+
+describe("HUB_DOOR_SIGNS", () => {
+  it("no coloca placas ni sujetaropas en las paredes", () => {
+    expect(HUB_DOOR_SIGNS).toEqual([]);
   });
 });

@@ -5,6 +5,7 @@ interface DebugSnapshot {
     x: number;
     y: number;
     z: number;
+    scaleY: number;
     alive: boolean;
     spectating: boolean;
     spectatorTarget: string;
@@ -15,7 +16,8 @@ interface DebugSnapshot {
   cameraAlpha: number;
   cameraBeta: number;
   cameraAngularSensibility: number;
-  cameraFollow: number;
+  cameraSensitivity: number;
+  pointerLocked: boolean;
   occludedMeshes: string[];
 }
 
@@ -124,6 +126,18 @@ test("dos investigadores forman pareja, registran una pista, mueren y espectan",
   await expect(pageB.getByTestId("lobby")).toHaveCount(0);
   await expect(pageA.getByTestId("dossier")).toHaveAttribute("data-clues", "0");
 
+  await expect
+    .poll(async () => (await readSnapshot(pageA)).pointerLocked, { timeout: 5_000 })
+    .toBe(true);
+  await pageA.keyboard.press("Escape");
+  await expect
+    .poll(async () => (await readSnapshot(pageA)).pointerLocked, { timeout: 5_000 })
+    .toBe(false);
+  await pageA.locator("canvas").click();
+  await expect
+    .poll(async () => (await readSnapshot(pageA)).pointerLocked, { timeout: 5_000 })
+    .toBe(true);
+
   const movementStart = (await readSnapshot(pageA)).authoritative;
   expect(movementStart).not.toBeNull();
   await pageA.evaluate(() => {
@@ -143,10 +157,11 @@ test("dos investigadores forman pareja, registran una pista, mueren y espectan",
     .toBeGreaterThan(0.3);
   await pageA.evaluate(() => {
     (window as DebugWindow).__islandCasesDebug?.setCameraAlpha(-Math.PI / 2);
+    document.exitPointerLock();
   });
 
   const cameraBefore = await readSnapshot(pageA);
-  expect(cameraBefore.cameraBeta).toBeCloseTo(0.78, 5);
+  expect(cameraBefore.cameraBeta).toBeCloseTo(0.95, 5);
   await pageA.mouse.move(400, 300);
   await pageA.mouse.move(600, 340, { steps: 8 });
   await expect
@@ -163,7 +178,7 @@ test("dos investigadores forman pareja, registran una pista, mueren y espectan",
   });
   await expect
     .poll(async () => (await readSnapshot(pageA)).occludedMeshes, { timeout: 5_000 })
-    .toContain("wall-exterior-west");
+    .toContain("door-leaf-dining-door");
   await pageA.evaluate(() => {
     (window as DebugWindow).__islandCasesDebug?.setCameraAlpha(Math.PI / 2);
   });
@@ -171,15 +186,20 @@ test("dos investigadores forman pareja, registran una pista, mueren y espectan",
     .poll(async () => (await readSnapshot(pageA)).occludedMeshes, { timeout: 5_000 })
     .not.toContain("wall-exterior-west");
 
-  const follow = pageA.getByTestId("camera-follow");
-  await expect(follow).toHaveValue("0.7");
-  await follow.focus();
-  await follow.press("ArrowRight");
+  const sensitivity = pageA.getByTestId("camera-sensitivity");
+  await expect(sensitivity).toHaveValue("0.35");
   await expect
-    .poll(async () => (await readSnapshot(pageA)).cameraFollow, { timeout: 5_000 })
-    .toBeCloseTo(0.75, 2);
-  await follow.evaluate((element) => (element as HTMLInputElement).blur());
-  expect((await readSnapshot(pageA)).cameraAngularSensibility).toBe(1000);
+    .poll(async () => (await readSnapshot(pageA)).cameraAngularSensibility, { timeout: 5_000 })
+    .toBeCloseTo(1000 / 0.35, 2);
+  await sensitivity.focus();
+  await sensitivity.press("ArrowRight");
+  await expect
+    .poll(async () => (await readSnapshot(pageA)).cameraSensitivity, { timeout: 5_000 })
+    .toBeCloseTo(0.4, 2);
+  await expect
+    .poll(async () => (await readSnapshot(pageA)).cameraAngularSensibility, { timeout: 5_000 })
+    .toBeCloseTo(2500, 2);
+  await sensitivity.evaluate((element) => (element as HTMLInputElement).blur());
 
   const before = await readSnapshot(pageB);
   expect(before.remote).toHaveLength(1);
@@ -233,6 +253,7 @@ test("dos investigadores forman pareja, registran una pista, mueren y espectan",
   const teammateId = deadSnapshot.remote[0]?.sessionId;
 
   expect(deadSnapshot.local?.y).toBeCloseTo(0.34, 2);
+  expect(deadSnapshot.local?.scaleY).toBeCloseTo(1, 5);
   expect(deadSnapshot.local?.spectating).toBe(true);
   expect(teammateId).toBeTruthy();
   expect(deadSnapshot.local?.spectatorTarget).toBe(teammateId);
