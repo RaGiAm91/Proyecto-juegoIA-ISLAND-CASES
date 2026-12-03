@@ -1,4 +1,5 @@
-import { ISLAND_RADIUS, WAREHOUSE_SHORE } from "./constants.js";
+import { GRAVITY, ISLAND_RADIUS, JUMP_SPEED, PLAYER_RADIUS, WAREHOUSE_SHORE } from "./constants.js";
+import type { ArenaRect } from "./games.js";
 import type { MovementAxes } from "./types.js";
 import { resolveCollisions, type Obstacle } from "./world.js";
 
@@ -63,13 +64,20 @@ export function applyMovement(
   dt: number,
   bounds: number,
   obstacles: readonly Obstacle[] = [],
+  area: ArenaRect | null = null,
 ): void {
   const normalized = normalizeAxes(axes);
+  const nextX = player.x + normalized.moveX * speed * dt;
+  const nextZ = player.z + normalized.moveZ * speed * dt;
 
-  player.x = clamp(player.x + normalized.moveX * speed * dt, -bounds, bounds);
-  player.z = clamp(player.z + normalized.moveZ * speed * dt, -bounds, bounds);
-
-  clampToIsland(player);
+  if (area) {
+    player.x = clamp(nextX, area.minX + PLAYER_RADIUS, area.maxX - PLAYER_RADIUS);
+    player.z = clamp(nextZ, area.minZ + PLAYER_RADIUS, area.maxZ - PLAYER_RADIUS);
+  } else {
+    player.x = clamp(nextX, -bounds, bounds);
+    player.z = clamp(nextZ, -bounds, bounds);
+    clampToIsland(player);
+  }
 
   if (obstacles.length > 0) {
     resolveCollisions(player, obstacles);
@@ -92,4 +100,46 @@ export function lerpAngle(from: number, to: number, amount: number): number {
 
 export function smoothingFactor(rate: number, dt: number): number {
   return 1 - Math.exp(-rate * dt);
+}
+
+export interface VerticalBody {
+  y: number;
+  vy: number;
+}
+
+const GROUND_SNAP_DEPTH = 0.5;
+
+export function isGrounded(body: VerticalBody, supported: boolean): boolean {
+  return supported && body.vy <= 0 && body.y <= 0.001 && body.y > -GROUND_SNAP_DEPTH;
+}
+
+export function stepVertical(
+  body: VerticalBody,
+  jump: boolean,
+  supported: boolean,
+  dt: number,
+): boolean {
+  let jumped = false;
+
+  if (isGrounded(body, supported)) {
+    body.y = 0;
+    body.vy = 0;
+
+    if (!jump) {
+      return false;
+    }
+
+    body.vy = JUMP_SPEED;
+    jumped = true;
+  }
+
+  body.vy -= GRAVITY * dt;
+  body.y += body.vy * dt;
+
+  if (supported && body.vy < 0 && body.y < 0 && body.y > -GROUND_SNAP_DEPTH) {
+    body.y = 0;
+    body.vy = 0;
+  }
+
+  return jumped;
 }

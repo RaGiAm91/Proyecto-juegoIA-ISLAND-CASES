@@ -45,7 +45,8 @@ existing UI, tests and docs are Spanish). These notes are in English.
   injectable RNG, so complete matches with bots run headless in unit tests in milliseconds. `MatchRoom` only
   adapts Colyseus messages and mirrors the simulation into the schema.
 - **Teams of 2 formed in the lobby.** Click a team to join it. A player alone at start gets an **AI partner**.
-  The host can fill empty seats with bot teams (default: fill up to 6 teams, so 1 human + bots is a full game).
+  The host chooses how many pairs play (default 8 pairs = 16 players); empty pairs are filled with bots, so
+  1 human + bots is a full game.
 - **Team rule**: a player who dies stays dead (spectator). A team is out when both members are dead. Some games
   let partners **revive** each other. If every remaining team dies in the same room, the team whose last member
   fell last is spared (no "nobody wins" rounds).
@@ -61,6 +62,20 @@ existing UI, tests and docs are Spanish). These notes are in English.
 - **Audio**: UI clicks, countdown beeps, stingers and whooshes are synthesized with Web Audio (no asset, no
   licence issue). Music uses Incompetech (CC-BY, credited).
 - **Clues** stay as optional lore collectibles in the mansion, but the guest book is no longer lethal.
+- **Durations** (tuned with `server/src/tools/balance.ts`, 30 simulated matches): intro ≤75 s (ends early when
+  every human reaches the hall), briefing 32 s (skippable), vote 22 s, room intro 9 s, rooms 120–150 s, round
+  result 9 s, finale 60 s then back to the lobby. A full solo match with bots takes 8–12 min; with humans who
+  explore first, 12–16 min. Inside the 20/25-minute budget.
+- **Camera bounds**: the camera never leaves the room you are in (arena shell or mansion room). The briefing
+  uses a short cinematic camera on the host instead of the player.
+- **Name tags** only for players within 12 m and never during crowded phases (briefing, vote); your partner's
+  tag is always visible and marked "TU PAREJA".
+- **One font family**: Josefin Sans (OFL), self-hosted in `client/public/fonts/`.
+- **Dev flags** (server env, ignored in production): `SPAWN_IN_MANSION=1` starts lobby players in the
+  entrance hall; `FORCE_GAME=red-light,throne` forces the room order; `MATCH_TIME_SCALE=0.3` shortens all
+  timers (used by the E2E test).
+- Phases 2 and 3 were committed together: the round director, the bots and the six games share one simulation
+  core and do not compile apart.
 
 ## 3. The six games
 
@@ -84,4 +99,8 @@ existing UI, tests and docs are Spanish). These notes are in English.
 
 ## 5. Status
 
-Updated at the end of each phase (see bottom of this file).
+- **Phase 1** — done.
+- **Phases 2–3** — done. Lobby with pairs, AI partners and bot fill; intro on the island; host briefing; game-show
+  vote with live tallies and random tiebreak; room intro; six games with bot AI; round results; deaths with
+  spectator camera (follow / free); finale with ranking, highlights and replay. Headless tests play full matches
+  and every room with 20 players; the E2E test plays a 2-human match end to end in Chromium.

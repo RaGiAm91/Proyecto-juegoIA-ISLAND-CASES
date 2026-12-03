@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { ISLAND_RADIUS, PLAYER_RADIUS } from "./constants.js";
-import { ISLAND_ROCKS, ISLAND_TREES, isInStartRoom, islandSpawnPoint } from "./island.js";
+import { hallSlot, ISLAND_ROCKS, ISLAND_TREES, isInStartRoom, islandSpawnPoint } from "./island.js";
 import { isInsideMansionWall } from "./mansion.js";
 import { applyMovement } from "./math.js";
 import { MANSION_OBSTACLES } from "./world.js";
@@ -33,9 +33,21 @@ describe("island", () => {
     }
   });
 
-  it("detects the main hall as the start room", () => {
-    expect(isInStartRoom(1, 0)).toBe(true);
-    expect(isInStartRoom(-6, 0)).toBe(false);
+  it("detects the entrance hall as the gathering room", () => {
+    expect(isInStartRoom(-6, -5)).toBe(true);
+    expect(isInStartRoom(1, 0)).toBe(false);
+  });
+
+  it("places every hall slot inside the entrance hall and clear of furniture", () => {
+    for (let index = 0; index < 20; index += 1) {
+      const slot = hallSlot(index);
+      const probe = { ...slot };
+
+      applyMovement(probe, { moveX: 0, moveZ: 0 }, 4, 0.05, 39, MANSION_OBSTACLES);
+
+      expect(isInStartRoom(slot.x, slot.z)).toBe(true);
+      expect(probe).toEqual(slot);
+    }
   });
 
   it("keeps players inside the island radius", () => {

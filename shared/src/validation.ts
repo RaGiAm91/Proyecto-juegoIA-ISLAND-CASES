@@ -1,15 +1,22 @@
 import { z } from "zod";
 
-import type { MatchVote } from "./flow.js";
-import { MAX_PLAYER_NAME_LENGTH, MIN_PLAYER_NAME_LENGTH, ROOM_BOUNDS } from "./constants.js";
+import {
+  MAX_PLAYER_NAME_LENGTH,
+  MAX_TEAMS,
+  MIN_PLAYER_NAME_LENGTH,
+  ROOM_BOUNDS,
+} from "./constants.js";
 import type {
   DebugSetPositionPayload,
   DoorInteractPayload,
+  FillTeamsPayload,
   HubInteractPayload,
   InspectPayload,
   JoinOptions,
+  JoinTeamPayload,
   PlayerInput,
   ReadyPayload,
+  VotePayload,
 } from "./types.js";
 
 export const playerInputSchema: z.ZodType<PlayerInput> = z.object({
@@ -17,6 +24,7 @@ export const playerInputSchema: z.ZodType<PlayerInput> = z.object({
   moveX: z.number().min(-1).max(1),
   moveZ: z.number().min(-1).max(1),
   yaw: z.number().finite(),
+  jump: z.boolean().optional(),
 });
 
 export const playerNameSchema = z
@@ -51,8 +59,20 @@ export const debugSetPositionSchema: z.ZodType<DebugSetPositionPayload> = z.obje
   z: z.number().finite().min(-ROOM_BOUNDS).max(ROOM_BOUNDS),
 });
 
-export const matchVoteSchema: z.ZodType<MatchVote> = z.object({
+export const voteSchema: z.ZodType<VotePayload> = z.object({
   gameId: z.string().min(1).max(32),
+});
+
+export const joinTeamSchema: z.ZodType<JoinTeamPayload> = z.object({
+  team: z
+    .number()
+    .int()
+    .min(-1)
+    .max(MAX_TEAMS - 1),
+});
+
+export const fillTeamsSchema: z.ZodType<FillTeamsPayload> = z.object({
+  teams: z.number().int().min(0).max(MAX_TEAMS),
 });
 
 export const emptyPayloadSchema = z.union([z.undefined(), z.null(), z.object({}).strict()]);

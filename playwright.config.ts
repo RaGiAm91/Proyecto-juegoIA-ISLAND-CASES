@@ -4,7 +4,7 @@ export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: false,
   workers: 1,
-  timeout: 30_000,
+  timeout: 420_000,
   expect: {
     timeout: 10_000,
   },
@@ -26,8 +26,9 @@ export default defineConfig({
   webServer: [
     {
       command: "npm run dev:server",
+      env: { MATCH_TIME_SCALE: "0.3", FORCE_GAME: "red-light" },
       url: "http://localhost:2567/health",
-      reuseExistingServer: true,
+      reuseExistingServer: false,
       timeout: 120_000,
     },
     {

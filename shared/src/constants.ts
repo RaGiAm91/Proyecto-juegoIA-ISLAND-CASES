@@ -5,7 +5,6 @@ export const DEFAULT_SERVER_PORT = 2567;
 export const MAX_PLAYERS = 20;
 export const TEAM_SIZE = 2;
 export const MAX_TEAMS = 10;
-export const COUNTDOWN_SECONDS = 3;
 export const TICK_RATE = 20;
 export const INPUT_SEND_RATE = 30;
 
@@ -26,7 +25,21 @@ export const LOCAL_CORRECTION_RATE = 8;
 export const REMOTE_INTERPOLATION_RATE = 12;
 
 export const MATCH_PHASES = {
-  WAITING: "WAITING",
-  COUNTDOWN: "COUNTDOWN",
-  PLAYING: "PLAYING",
+  LOBBY: "LOBBY",
+  INTRO: "INTRO",
+  BRIEFING: "BRIEFING",
+  VOTE: "VOTE",
+  ROOM_INTRO: "ROOM_INTRO",
+  ROOM_PLAY: "ROOM_PLAY",
+  ROOM_RESULT: "ROOM_RESULT",
+  FINAL: "FINAL",
 } as const;
+
+export const MAX_ROUNDS = 4;
+export const DEFAULT_FILL_TEAMS = 8;
+export const LOBBY_COUNTDOWN_SECONDS = 4;
+
+export const GRAVITY = 24;
+export const JUMP_SPEED = 8;
+export const FALL_DEATH_Y = -9;
+export const SNAP_DISTANCE = 4;

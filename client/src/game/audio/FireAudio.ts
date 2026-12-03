@@ -2,6 +2,8 @@ export class FireAudio {
   private context: AudioContext | null = null;
   private source: AudioBufferSourceNode | null = null;
   private gain: GainNode | null = null;
+  private master = 0.8;
+  private level = 0;
 
   start(): void {
     if (this.context) {
@@ -49,7 +51,20 @@ export class FireAudio {
     }
 
     const clamped = Math.max(0, Math.min(1, volume));
-    this.gain.gain.setTargetAtTime(clamped * 0.16, this.context.currentTime, 0.15);
+
+    if (Math.abs(clamped - this.level) < 0.01) {
+      return;
+    }
+
+    this.level = clamped;
+    this.gain.gain.setTargetAtTime(clamped * 0.16 * this.master, this.context.currentTime, 0.15);
+  }
+
+  setMasterVolume(volume: number): void {
+    this.master = Math.max(0, Math.min(1, volume));
+    const level = this.level;
+    this.level = -1;
+    this.setVolume(level);
   }
 
   dispose(): void {

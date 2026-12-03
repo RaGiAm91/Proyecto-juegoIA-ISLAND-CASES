@@ -5,7 +5,6 @@ interface DebugSnapshot {
     x: number;
     y: number;
     z: number;
-    scaleY: number;
     alive: boolean;
     spectating: boolean;
     spectatorTarget: string;
@@ -15,10 +14,8 @@ interface DebugSnapshot {
   cameraTarget: { x: number; z: number } | null;
   cameraAlpha: number;
   cameraBeta: number;
-  cameraAngularSensibility: number;
-  cameraSensitivity: number;
   pointerLocked: boolean;
-  occludedMeshes: string[];
+  viewedArena: string | null;
 }
 
 type DebugWindow = Window & {
@@ -29,12 +26,12 @@ type DebugWindow = Window & {
   };
 };
 
+const PHASE_TIMEOUT = 90_000;
+
 function trackErrors(page: Page): string[] {
   const errors: string[] = [];
 
-  page.on("pageerror", (error) => {
-    errors.push(error.message);
-  });
+  page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error") {
       errors.push(message.text());
@@ -46,51 +43,51 @@ function trackErrors(page: Page): string[] {
 
 async function join(page: Page, name: string): Promise<void> {
   await page.goto("/");
-  await page.getByLabel("Nombre de investigador").fill(name);
-  await page.getByRole("button", { name: "Entrar en la isla" }).click();
-  await expect(page.getByText("EN LÍNEA", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("title-screen")).toBeVisible();
+  await page.getByLabel("Tu nombre").fill(name);
+  await page.getByRole("button", { name: "Jugar" }).click();
+  await expect(page.getByTestId("lobby")).toBeVisible({ timeout: 30_000 });
 }
 
-async function enterStartRoom(page: Page, target: { x: number; z: number }): Promise<void> {
-  await setPlayerPosition(page, target);
-}
-
-function distanceTo(point: { x: number; z: number }, target: { x: number; z: number }): number {
-  return Math.hypot(target.x - point.x, target.z - point.z);
-}
-
-async function setPlayerPosition(page: Page, target: { x: number; z: number }): Promise<void> {
-  await page.evaluate(({ x, z }) => {
-    (window as DebugWindow).__islandCasesDebug?.setPlayerPosition(x, z);
-  }, target);
-
-  await expect
-    .poll(
-      async () => {
-        const point = (await readSnapshot(page)).authoritative;
-        return point ? distanceTo(point, target) : Number.POSITIVE_INFINITY;
-      },
-      { timeout: 20_000 },
-    )
-    .toBeLessThan(0.2);
-}
-
-async function readSnapshot(page: Page): Promise<DebugSnapshot> {
-  const snapshot = await page.evaluate(() =>
+async function snapshot(page: Page): Promise<DebugSnapshot> {
+  const value = await page.evaluate(() =>
     (window as DebugWindow).__islandCasesDebug?.getSnapshot(),
   );
 
-  if (!snapshot) {
-    throw new Error("La escena de juego aún no está disponible.");
+  if (!value) {
+    throw new Error("La escena aún no está lista.");
   }
 
-  return snapshot;
+  return value;
 }
 
-test("dos investigadores forman pareja, registran una pista, mueren y espectan", async ({
+async function phaseOf(page: Page): Promise<string | null> {
+  return page.getByTestId("match-phase").getAttribute("data-phase");
+}
+
+async function waitForPhase(page: Page, phases: string[], timeout = PHASE_TIMEOUT): Promise<void> {
+  await expect
+    .poll(async () => phases.includes((await phaseOf(page)) ?? ""), { timeout })
+    .toBe(true);
+}
+
+async function teleport(page: Page, x: number, z: number): Promise<void> {
+  await page.evaluate(
+    ({ x: px, z: pz }) => (window as DebugWindow).__islandCasesDebug?.setPlayerPosition(px, pz),
+    { x, z },
+  );
+}
+
+async function walkUntilEliminated(page: Page): Promise<void> {
+  await page.keyboard.down("w");
+  await expect(page.getByTestId("death-overlay")).toBeVisible({ timeout: 60_000 });
+  await page.keyboard.up("w");
+}
+
+test("dos jugadores forman pareja, votan, juegan una sala, mueren, espectan y ven el resultado", async ({
   browser,
 }) => {
-  test.setTimeout(1420_000);
+  test.setTimeout(420_000);
 
   const contextA = await browser.newContext();
   const contextB = await browser.newContext();
@@ -100,204 +97,77 @@ test("dos investigadores forman pareja, registran una pista, mueren y espectan",
   const errorsB = trackErrors(pageB);
 
   await join(pageA, "Ada");
-  await expect(pageA.getByTestId("player-panel")).toHaveAttribute("data-players", "1");
-
+  await expect(pageA.getByTestId("player-count")).toContainText("1");
   await join(pageB, "Borges");
-  await expect(pageA.getByTestId("player-panel")).toHaveAttribute("data-players", "2");
-  await expect(pageB.getByTestId("player-panel")).toHaveAttribute("data-players", "2");
+  await expect(pageA.getByTestId("player-count")).toContainText("2");
 
-  await expect(pageA.getByTestId("lobby")).toHaveAttribute("data-phase", "WAITING");
-  await expect(pageB.getByTestId("lobby")).toHaveAttribute("data-phase", "WAITING");
-  await expect(pageA.getByTestId("lobby")).toContainText("Ada");
-  await expect(pageA.getByTestId("lobby")).toContainText("Borges");
-  await expect(pageA.getByTestId("lobby")).toContainText("EQUIPO 01");
+  const firstTeam = pageA.locator('[data-team="0"]');
+  await expect(firstTeam).toContainText("Ada");
+  await expect(firstTeam).toContainText("Borges");
+  await expect(pageB.getByTestId("start-button")).toHaveCount(0);
 
-  const spawnA = (await readSnapshot(pageA)).authoritative;
-  expect(spawnA?.z).toBeLessThan(-12);
+  const fill = pageA.getByTestId("fill-teams");
+  await expect(fill).toHaveText("8");
 
-  await enterStartRoom(pageA, { x: 0, z: 5 });
-  await expect(pageA.getByTestId("lobby")).toHaveAttribute("data-phase", "WAITING");
-  await enterStartRoom(pageB, { x: 1, z: 5 });
+  for (let index = 0; index < 6; index += 1) {
+    await pageA.getByRole("button", { name: "Menos parejas" }).click();
+  }
 
+  await expect(fill).toHaveText("2");
+  await expect(pageA.getByTestId("start-button")).toBeDisabled();
+  await pageA.getByTestId("ready-button").click();
+  await pageB.getByTestId("ready-button").click();
+  await expect(pageA.getByTestId("start-button")).toBeEnabled();
+  await pageA.getByTestId("start-button").click();
+
+  await waitForPhase(pageA, ["INTRO"]);
+  await waitForPhase(pageB, ["INTRO"]);
+  await expect(pageA.getByTestId("intro-objective")).toBeVisible();
+  await expect.poll(async () => (await snapshot(pageA)).remote.length, { timeout: 20_000 }).toBe(3);
+
+  await teleport(pageA, -6, -4);
+  await teleport(pageB, -5, -4);
+  await waitForPhase(pageA, ["BRIEFING"]);
+  await expect(pageA.getByTestId("host-dialog")).toBeVisible();
+  await pageA.getByTestId("skip-button").click();
+  await pageB.getByTestId("skip-button").click();
+
+  await waitForPhase(pageA, ["VOTE"]);
+  await expect(pageA.getByTestId("vote-card")).toHaveCount(6);
+  await pageA.locator('[data-testid="vote-card"][data-game="red-light"]').click();
+  await pageB.locator('[data-testid="vote-card"][data-game="red-light"]').click();
+
+  await waitForPhase(pageA, ["ROOM_INTRO", "ROOM_PLAY"]);
+  await waitForPhase(pageA, ["ROOM_PLAY"]);
+  await waitForPhase(pageB, ["ROOM_PLAY"]);
+  await expect(pageA.getByTestId("game-hud")).toHaveAttribute("data-game", "red-light");
+  await expect(pageA.getByTestId("red-light")).toBeVisible();
   await expect
-    .poll(async () => pageA.getByTestId("match-phase").getAttribute("data-phase"), {
-      timeout: 30_000,
-    })
-    .toBe("PLAYING");
-  await expect(pageB.getByTestId("match-phase")).toHaveAttribute("data-phase", "PLAYING");
-  await expect(pageA.getByTestId("lobby")).toHaveCount(0);
-  await expect(pageB.getByTestId("lobby")).toHaveCount(0);
-  await expect(pageA.getByTestId("dossier")).toHaveAttribute("data-clues", "0");
+    .poll(async () => (await snapshot(pageA)).viewedArena, { timeout: 20_000 })
+    .toBe("red-light");
 
-  await pageA.locator("canvas").click();
-  await expect
-    .poll(async () => (await readSnapshot(pageA)).pointerLocked, { timeout: 20_000 })
-    .toBe(true);
-  await pageA.keyboard.press("Escape");
-  await expect
-    .poll(async () => (await readSnapshot(pageA)).pointerLocked, { timeout: 20_000 })
-    .toBe(false);
-  await pageA.locator("canvas").click();
-  await expect
-    .poll(async () => (await readSnapshot(pageA)).pointerLocked, { timeout: 20_000 })
-    .toBe(true);
-
-  const movementStart = (await readSnapshot(pageA)).authoritative;
-  expect(movementStart).not.toBeNull();
-  await pageA.evaluate(() => {
-    (window as DebugWindow).__islandCasesDebug?.setCameraAlpha(0);
-  });
-  await pageA.keyboard.down("w");
-  await pageA.waitForTimeout(700);
-  await pageA.keyboard.up("w");
-  await expect
-    .poll(
-      async () => {
-        const point = (await readSnapshot(pageA)).authoritative;
-        return point && movementStart ? movementStart.x - point.x : 0;
-      },
-      { timeout: 20_000 },
-    )
-    .toBeGreaterThan(0.3);
-  await pageA.evaluate(() => {
-    (window as DebugWindow).__islandCasesDebug?.setCameraAlpha(-Math.PI / 2);
-    document.exitPointerLock();
-  });
-
-  const cameraBefore = await readSnapshot(pageA);
-  expect(cameraBefore.cameraBeta).toBeCloseTo(0.95, 5);
-  await pageA.mouse.move(400, 300);
-  await pageA.mouse.move(600, 340, { steps: 8 });
-  await expect
-    .poll(
-      async () => Math.abs((await readSnapshot(pageA)).cameraAlpha - cameraBefore.cameraAlpha),
-      { timeout: 20_000 },
-    )
-    .toBeGreaterThan(0.01);
-  expect((await readSnapshot(pageA)).cameraBeta).toBeCloseTo(cameraBefore.cameraBeta, 5);
-
-  await setPlayerPosition(pageA, { x: -8.5, z: -5 });
-  await pageA.evaluate(() => {
-    (window as DebugWindow).__islandCasesDebug?.setCameraAlpha(Math.PI);
-  });
-  await expect
-    .poll(async () => (await readSnapshot(pageA)).occludedMeshes, { timeout: 20_000 })
-    .toContain("door-leaf-dining-door");
-  await pageA.evaluate(() => {
-    (window as DebugWindow).__islandCasesDebug?.setCameraAlpha(Math.PI / 2);
-  });
-  await expect
-    .poll(async () => (await readSnapshot(pageA)).occludedMeshes, { timeout: 20_000 })
-    .not.toContain("wall-exterior-west");
-
-  const sensitivity = pageA.getByTestId("camera-sensitivity");
-  await expect(sensitivity).toHaveValue("0.35");
-  await expect
-    .poll(async () => (await readSnapshot(pageA)).cameraAngularSensibility, { timeout: 20_000 })
-    .toBeCloseTo(1000 / 0.35, 2);
-  await sensitivity.focus();
-  await sensitivity.press("ArrowRight");
-  await expect
-    .poll(async () => (await readSnapshot(pageA)).cameraSensitivity, { timeout: 20_000 })
-    .toBeCloseTo(0.4, 2);
-  await expect
-    .poll(async () => (await readSnapshot(pageA)).cameraAngularSensibility, { timeout: 20_000 })
-    .toBeCloseTo(2500, 2);
-  await sensitivity.evaluate((element) => (element as HTMLInputElement).blur());
-
-  const before = await readSnapshot(pageB);
-  expect(before.remote).toHaveLength(1);
-
-  await setPlayerPosition(pageA, { x: -9, z: -4.7 });
-  await expect(pageA.getByTestId("hub-prompt")).toBeVisible({ timeout: 20_000 });
-  await expect(pageA.getByTestId("hub-prompt")).toContainText("Consultar directorio");
-  await pageA.keyboard.press("e");
-  await expect(pageA.getByTestId("hub-panel")).toBeVisible({ timeout: 20_000 });
-  await expect(pageA.getByTestId("hub-panel")).toContainText("Biblioteca");
-  await pageA.keyboard.press("Escape");
-  await expect(pageA.getByTestId("hub-panel")).toHaveCount(0);
-
-  await setPlayerPosition(pageA, { x: -8, z: -4.7 });
-  await setPlayerPosition(pageA, { x: -6, z: -2.2 });
-  await pageA.waitForTimeout(200);
-
-  await expect
-    .poll(
-      async () => {
-        const remote = (await readSnapshot(pageB)).remote[0];
-        const mine = (await readSnapshot(pageA)).authoritative;
-
-        if (!remote || !mine) {
-          return Number.POSITIVE_INFINITY;
-        }
-
-        return distanceTo(remote, mine);
-      },
-      { timeout: 30_000 },
-    )
-    .toBeLessThan(1.2);
-
-  await expect(pageA.getByTestId("clue-prompt")).toBeVisible({ timeout: 20_000 });
-  await pageA.keyboard.press("e");
-  await expect(pageA.getByTestId("dossier")).toHaveAttribute("data-clues", "1");
-  await expect(pageA.getByTestId("death-overlay")).toBeVisible();
+  await walkUntilEliminated(pageA);
   await expect(pageA.getByTestId("spectator-banner")).toHaveAttribute("data-alive", "false");
-  await expect(pageA.getByTestId("clue-prompt")).toHaveCount(0);
-  await expect(pageA.locator('[data-clue="guest-book"]')).toHaveAttribute("data-found", "true");
-  await expect(pageB.getByTestId("dossier")).toHaveAttribute("data-clues", "1");
-  await expect(pageA.getByTestId("event-log")).toHaveAttribute("data-event", "firma-sangrienta");
-  await expect(pageB.getByTestId("event-log")).toHaveAttribute("data-event", "firma-sangrienta");
-
   await expect
-    .poll(async () => (await readSnapshot(pageA)).local?.alive, { timeout: 30_000 })
+    .poll(async () => (await snapshot(pageA)).local?.alive, { timeout: 20_000 })
     .toBe(false);
-  await expect
-    .poll(async () => (await readSnapshot(pageA)).local?.y ?? 0, { timeout: 20_000 })
-    .toBeCloseTo(0.34, 2);
+  await expect(pageB.getByTestId("spectator-banner")).toHaveCount(0);
+  await expect(pageB.getByTestId("kill-feed")).toContainText("Ada");
 
-  const deadSnapshot = await readSnapshot(pageA);
-  const teammateId = deadSnapshot.remote[0]?.sessionId;
+  await walkUntilEliminated(pageB);
+  await expect(pageB.getByTestId("spectator-banner")).toHaveAttribute("data-alive", "false");
 
-  expect(deadSnapshot.local?.y).toBeCloseTo(0.34, 2);
-  expect(deadSnapshot.local?.scaleY).toBeCloseTo(1, 5);
-  expect(deadSnapshot.local?.spectating).toBe(true);
-  expect(teammateId).toBeTruthy();
-  expect(deadSnapshot.local?.spectatorTarget).toBe(teammateId);
-  await expect(pageA.getByTestId("spectator-banner")).toHaveAttribute(
-    "data-target",
-    teammateId ?? "",
-  );
-  await expect(pageA.getByTestId("death-overlay")).toHaveCount(0, { timeout: 20_000 });
+  await waitForPhase(pageA, ["FINAL"], 150_000);
+  await expect(pageA.getByTestId("results-screen")).toBeVisible({ timeout: 20_000 });
+  await expect(pageA.getByTestId("winner-team")).toHaveAttribute("data-team", /\d/);
+  await expect(pageA.getByTestId("play-again")).toBeVisible();
+  await expect(pageB.getByTestId("results-screen")).toBeVisible({ timeout: 20_000 });
+  await expect(pageB.getByTestId("play-again")).toHaveCount(0);
 
-  await expect
-    .poll(
-      async () => {
-        const observer = await readSnapshot(pageA);
-        const target = (await readSnapshot(pageB)).authoritative;
-
-        if (!observer.cameraTarget || !target) {
-          return Number.POSITIVE_INFINITY;
-        }
-
-        return distanceTo(observer.cameraTarget, target);
-      },
-      { timeout: 30_000 },
-    )
-    .toBeLessThan(1.2);
-
-  const deathPosition = (await readSnapshot(pageA)).authoritative;
-
-  expect(deathPosition).not.toBeNull();
-  await pageA.keyboard.down("w");
-  await pageA.waitForTimeout(250);
-  await pageA.keyboard.up("w");
-
-  const afterDeath = (await readSnapshot(pageA)).authoritative;
-
-  expect(afterDeath).not.toBeNull();
-  expect(distanceTo(deathPosition ?? { x: 0, z: 0 }, afterDeath ?? { x: 0, z: 0 })).toBeLessThan(
-    0.01,
-  );
+  await pageA.getByTestId("play-again").click();
+  await waitForPhase(pageA, ["LOBBY"]);
+  await waitForPhase(pageB, ["LOBBY"]);
+  await expect(pageA.getByTestId("lobby")).toBeVisible();
 
   await pageA.screenshot({ path: "test-results/multiplayer-a.png" });
   await pageB.screenshot({ path: "test-results/multiplayer-b.png" });

@@ -1,0 +1,466 @@
+.eyebrow {
+  margin: 0;
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.36em;
+  text-transform: uppercase;
+}
+
+.vote {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  gap: 18px;
+  justify-items: center;
+  padding: 96px 24px 26px;
+  background: radial-gradient(ellipse at 50% 40%, rgba(10, 8, 13, 0.55), rgba(5, 4, 8, 0.9));
+  pointer-events: auto;
+  animation: fade-in 0.5s both;
+}
+
+.voteHeader {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  text-align: center;
+}
+
+.voteTitle {
+  margin: 0;
+  font-size: clamp(30px, 4vw, 48px);
+  font-weight: 200;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.voteTimer {
+  display: grid;
+  width: 240px;
+  gap: 6px;
+  justify-items: center;
+}
+
+.voteTimer span {
+  color: var(--gold-bright);
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.voteTimer i {
+  width: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--blood), var(--gold-bright));
+  transform-origin: left;
+  transition: transform 0.25s linear;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 200px));
+  gap: 18px;
+  align-content: center;
+  justify-content: center;
+  width: min(1340px, 100%);
+}
+
+.card {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto auto 1fr auto;
+  gap: 6px;
+  justify-items: center;
+  min-height: 290px;
+  padding: 34px 16px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: 16px;
+  background:
+    radial-gradient(
+      circle at 50% 30%,
+      color-mix(in srgb, var(--accent) 18%, transparent),
+      transparent 60%
+    ),
+    linear-gradient(170deg, #17121c, #09070c);
+  box-shadow: var(--shadow);
+  text-align: center;
+  transition:
+    transform 0.35s var(--ease-spring),
+    box-shadow 0.3s,
+    border-color 0.3s;
+  animation: deal-card 0.7s var(--ease-out) both;
+  animation-delay: calc(var(--i) * 90ms);
+}
+
+@keyframes deal-card {
+  from {
+    opacity: 0;
+    transform: translateY(60px) rotateX(40deg) rotate(calc((var(--i) - 2.5) * 4deg));
+  }
+}
+
+button.card:hover:not(:disabled) {
+  box-shadow:
+    0 0 0 1px var(--accent),
+    0 20px 60px color-mix(in srgb, var(--accent) 35%, transparent);
+  transform: translateY(-10px) rotate(-1deg);
+}
+
+button.card:disabled {
+  cursor: default;
+}
+
+.selected {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 24px 70px color-mix(in srgb, var(--accent) 45%, transparent) !important;
+  transform: translateY(-14px);
+}
+
+.selected::after {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  padding: 4px 12px 2px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #0b0809;
+  content: "Tu voto";
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  transform: translateX(-50%);
+}
+
+.leading .tallyText {
+  color: var(--gold-bright);
+}
+
+.corner {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  display: grid;
+  color: var(--accent);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.corner small {
+  font-size: 14px;
+}
+
+.cornerBottom {
+  top: auto;
+  right: 12px;
+  bottom: 10px;
+  left: auto;
+  transform: rotate(180deg);
+}
+
+.hotkey {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+}
+
+.suit {
+  color: var(--accent);
+  font-size: 58px;
+  line-height: 1;
+  text-shadow: 0 0 30px var(--accent);
+}
+
+.room {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.cardTitle {
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.tagline {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.tally {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 26px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.tallyBar {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+  transform-origin: left;
+  transition: transform 0.45s var(--ease-out);
+}
+
+.tallyText {
+  position: relative;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.detail {
+  display: grid;
+  width: min(720px, 100%);
+  gap: 4px;
+  padding: 14px 18px 12px;
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+  background: var(--panel);
+  animation: fade-in 0.3s both;
+}
+
+.detail strong {
+  color: var(--accent);
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.detail span {
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.detail em {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.voteFooter {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 0.06em;
+}
+
+.detailed {
+  width: min(460px, 92vw);
+  min-height: 0;
+  gap: 10px;
+  padding: 40px 32px 28px;
+  animation: flip-in 0.9s var(--ease-out) both;
+}
+
+@keyframes flip-in {
+  from {
+    opacity: 0;
+    transform: perspective(900px) rotateY(180deg) scale(0.7);
+  }
+}
+
+.detailed .suit {
+  font-size: 84px;
+}
+
+.detailed .cardTitle {
+  font-size: 30px;
+}
+
+.description {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.rules {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  text-align: left;
+  list-style: none;
+}
+
+.rules li {
+  position: relative;
+  padding-left: 20px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.rules li::before {
+  position: absolute;
+  left: 0;
+  color: var(--accent);
+  content: "◆";
+  font-size: 10px;
+  line-height: 1.9;
+}
+
+.teamRule {
+  padding: 10px 12px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.teamRule b {
+  display: block;
+  color: var(--accent);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.intro {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  gap: 18px;
+  place-content: center;
+  justify-items: center;
+  background: radial-gradient(ellipse at center, rgba(10, 8, 13, 0.6), rgba(5, 4, 8, 0.92));
+  animation: fade-in 0.4s both;
+}
+
+.count,
+.go {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  color: var(--gold-bright);
+  font-size: 200px;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 0 60px rgba(243, 217, 139, 0.6);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: count 0.9s var(--ease-out) both;
+}
+
+.go {
+  font-size: 140px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  animation: go 1.4s var(--ease-out) both;
+}
+
+@keyframes count {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.4);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.8);
+  }
+}
+
+@keyframes go {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.5);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.4);
+  }
+}
+
+.result {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  gap: 12px;
+  place-content: center;
+  justify-items: center;
+  padding: 90px 24px 24px;
+  background: radial-gradient(ellipse at center, rgba(10, 8, 13, 0.55), rgba(5, 4, 8, 0.9));
+  animation: fade-in 0.5s both;
+}
+
+.resultTitle {
+  margin: 0;
+  font-size: clamp(48px, 8vw, 96px);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  animation: pop-in 0.7s var(--ease-out) both;
+}
+
+.win {
+  color: var(--gold-bright);
+  text-shadow: 0 0 40px rgba(243, 217, 139, 0.5);
+}
+
+.lose {
+  color: var(--blood);
+  text-shadow: 0 0 40px rgba(216, 72, 90, 0.5);
+}
+
+.resultSub {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.resultTeams {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  width: min(980px, 92vw);
+}
+
+.resultTeam {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px 10px;
+  border-top: 3px solid var(--team);
+  border-radius: 10px;
+  background: var(--panel);
+  font-size: 14px;
+  animation: rise-in 0.5s var(--ease-out) both;
+}
+
+.resultTeam strong {
+  color: var(--team);
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.resultTeam em {
+  margin-left: 6px;
+  color: var(--gold-bright);
+  font-size: 12px;
+  font-style: normal;
+}
+
+.resultOut {
+  opacity: 0.5;
+}
+
+.dead {
+  color: var(--blood);
+  text-decoration: line-through;
+}

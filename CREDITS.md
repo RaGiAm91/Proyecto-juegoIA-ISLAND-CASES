@@ -24,6 +24,37 @@ Poly Haven, CC0, 1K diffuse maps in `client/public/textures/`:
 - Aerial Beach 01 (Rob Tuytel): https://polyhaven.com/a/aerial_beach_01
 - Forest Ground 04 (Rob Tuytel, Rico Cilliers): https://polyhaven.com/a/forest_ground_04
 
+## Music
+
+All tracks by **Kevin MacLeod** ([incompetech.com](https://incompetech.com)), licensed under
+[Creative Commons: By Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Files live in
+`client/public/audio/music/`; the new tracks were re-encoded to 112 kbps to save memory.
+
+| Track               | Used for                    | Source                                                                             |
+| ------------------- | --------------------------- | ---------------------------------------------------------------------------------- |
+| Investigations      | Entrance hall, lobby        | https://incompetech.com/music/royalty-free/mp3-royaltyfree/Investigations.mp3      |
+| Darkling            | Host briefing               | https://incompetech.com/music/royalty-free/mp3-royaltyfree/Darkling.mp3            |
+| Hitman              | Vote                        | https://incompetech.com/music/royalty-free/mp3-royaltyfree/Hitman.mp3              |
+| Volatile Reaction   | Rooms (intro, play, result) | https://incompetech.com/music/royalty-free/mp3-royaltyfree/Volatile%20Reaction.mp3 |
+| Impact Prelude      | Finale                      | https://incompetech.com/music/royalty-free/mp3-royaltyfree/Impact%20Prelude.mp3    |
+| Bathed in the Light | Mansion rooms               | https://incompetech.com                                                            |
+| Chill Wave          | Island, mansion rooms       | https://incompetech.com                                                            |
+| Magic Forest        | Mansion rooms               | https://incompetech.com                                                            |
+
+## Sound effects
+
+All sound effects (clicks, countdown beeps, stingers, shots, whooshes, door, clue) are synthesized at runtime
+with the Web Audio API in `client/src/game/audio/Sfx.ts`. No audio files, no licence.
+
+## Font
+
+**Josefin Sans** by Santiago Orozco, [SIL Open Font License 1.1](client/public/fonts/OFL.txt), from
+[Google Fonts](https://github.com/google/fonts/tree/main/ofl/josefinsans). Self-hosted in `client/public/fonts/`.
+
+## Voice
+
+The host's voice uses the browser's built-in speech synthesis (`speechSynthesis`); no audio is shipped.
+
 ## Adding assets
 
 - Only CC0 (Poly Haven, Kenney, Quaternius, ambientCG) or CC-BY with a row in this table.

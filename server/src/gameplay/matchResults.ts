@@ -1,9 +1,9 @@
-import type { MatchResult } from "@island-cases/shared";
+import type { MatchResults } from "@island-cases/shared";
 
 const MAX_STORED_RESULTS = 100;
-const results = new Map<string, MatchResult>();
+const results = new Map<string, MatchResults>();
 
-export function storeMatchResult(result: MatchResult): void {
+export function storeMatchResult(result: MatchResults): void {
   results.delete(result.matchId);
   results.set(result.matchId, result);
 
@@ -18,6 +18,6 @@ export function storeMatchResult(result: MatchResult): void {
   }
 }
 
-export function getMatchResult(matchId: string): MatchResult | undefined {
+export function getMatchResult(matchId: string): MatchResults | undefined {
   return results.get(matchId);
 }
