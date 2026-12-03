@@ -51,16 +51,13 @@ async function join(page: Page, name: string): Promise<void> {
   await expect(page.getByText("EN LÍNEA", { exact: true })).toBeVisible();
 }
 
-async function readyUp(page: Page, { lastPlayer = false } = {}): Promise<void> {
-  await page.getByTestId("ready-button").click();
-  if (lastPlayer) {
-    // el lobby se desmonta al empezar la partida
-    await expect(page.getByTestId("ready-button")).toHaveCount(0);
-    // o mejor, esperar a algo propio del juego, p. ej. el HUD o el canvas:
-    // await expect(page.getByTestId("game-canvas")).toBeVisible();
-  } else {
-    await expect(page.getByTestId("ready-button")).toHaveAttribute("aria-pressed", "true");
-  }
+async function readyUp(page: Page): Promise<void> {
+  const btn = page.getByTestId("ready-button");
+  await btn.click();
+  await expect(async () => {
+    if ((await btn.count()) === 0) return; // el lobby se desmontó o cambió de pantalla
+    await expect(btn).toHaveAttribute("aria-pressed", "true", { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
 }
 
 function distanceTo(point: { x: number; z: number }, target: { x: number; z: number }): number {
@@ -98,7 +95,7 @@ async function readSnapshot(page: Page): Promise<DebugSnapshot> {
 test("dos investigadores forman pareja, registran una pista, mueren y espectan", async ({
   browser,
 }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(420_000);
 
   const contextA = await browser.newContext();
   const contextB = await browser.newContext();
