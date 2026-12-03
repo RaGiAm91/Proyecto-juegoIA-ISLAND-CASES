@@ -63,6 +63,7 @@ function snapshotState(state: MatchStateView): MatchStateView {
     players,
     teams,
     eventLog: [...state.eventLog],
+    openDoors: [...state.openDoors],
   };
 }
 
@@ -141,6 +142,7 @@ export class NetworkClient {
           view.players &&
           view.teams &&
           view.eventLog &&
+          view.openDoors &&
           view.phase &&
           typeof view.countdown === "number"
         ) {
@@ -195,6 +197,10 @@ export class NetworkClient {
 
   sendHubInteract(interactableId: string): void {
     this.room?.send(CLIENT_MESSAGES.HUB_INTERACT, { interactableId });
+  }
+
+  sendDoorInteract(doorId: string): void {
+    this.room?.send(CLIENT_MESSAGES.DOOR_INTERACT, { doorId });
   }
 
   sendDebugSetPosition(x: number, z: number): void {

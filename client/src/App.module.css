@@ -583,7 +583,7 @@
   font-weight: 400;
 }
 
-.followRow {
+.sensitivityRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -594,11 +594,11 @@
   font-size: 10px;
 }
 
-.followRow output {
+.sensitivityRow output {
   color: #f4ebdd;
 }
 
-.followSlider {
+.sensitivitySlider {
   width: 100%;
   height: 14px;
   margin: 0;

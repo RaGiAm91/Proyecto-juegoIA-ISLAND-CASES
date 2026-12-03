@@ -1,4 +1,4 @@
-import { ISLAND_RADIUS } from "./constants.js";
+import { ISLAND_RADIUS, WAREHOUSE_SHORE } from "./constants.js";
 import type { MovementAxes } from "./types.js";
 import { resolveCollisions, type Obstacle } from "./world.js";
 
@@ -26,6 +26,36 @@ export function normalizeAxes(axes: MovementAxes): MovementAxes {
   };
 }
 
+const WALKABLE_AREAS = [{ x: 0, z: 0, radius: ISLAND_RADIUS }, WAREHOUSE_SHORE] as const;
+
+function clampToIsland(player: MutablePosition): void {
+  let nearest: (typeof WALKABLE_AREAS)[number] | null = null;
+  let nearestOvershoot = Number.POSITIVE_INFINITY;
+
+  for (const area of WALKABLE_AREAS) {
+    const overshoot = Math.hypot(player.x - area.x, player.z - area.z) - area.radius;
+
+    if (overshoot <= 0) {
+      return;
+    }
+
+    if (overshoot < nearestOvershoot) {
+      nearest = area;
+      nearestOvershoot = overshoot;
+    }
+  }
+
+  if (!nearest) {
+    return;
+  }
+
+  const dx = player.x - nearest.x;
+  const dz = player.z - nearest.z;
+  const factor = nearest.radius / Math.hypot(dx, dz);
+  player.x = nearest.x + dx * factor;
+  player.z = nearest.z + dz * factor;
+}
+
 export function applyMovement(
   player: MutablePosition,
   axes: MovementAxes,
@@ -39,13 +69,7 @@ export function applyMovement(
   player.x = clamp(player.x + normalized.moveX * speed * dt, -bounds, bounds);
   player.z = clamp(player.z + normalized.moveZ * speed * dt, -bounds, bounds);
 
-  const distance = Math.hypot(player.x, player.z);
-
-  if (distance > ISLAND_RADIUS) {
-    const factor = ISLAND_RADIUS / distance;
-    player.x *= factor;
-    player.z *= factor;
-  }
+  clampToIsland(player);
 
   if (obstacles.length > 0) {
     resolveCollisions(player, obstacles);

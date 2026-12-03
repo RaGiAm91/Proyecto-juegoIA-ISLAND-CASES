@@ -1,7 +1,21 @@
 import { PLAYER_RADIUS } from "./constants.js";
+import { CLOSED_DOOR_OBSTACLES } from "./doors.js";
+import { ISLAND_ROCKS, ISLAND_TREES } from "./island.js";
 import { MANSION_WALLS } from "./mansion.js";
 import type { MutablePosition } from "./math.js";
-import { ENTRANCE_HALL_PROPS } from "./props.js";
+import {
+  BATHROOM_PROPS,
+  BEDROOM_PROPS,
+  DINING_ROOM_PROPS,
+  ENTRANCE_HALL_PROPS,
+  GAME_ROOM_PROPS,
+  KITCHEN_PROPS,
+  LOUNGE_PROPS,
+  MASTER_BEDROOM_PROPS,
+  NORTH_HALL_PROPS,
+  OFFICE_PROPS,
+  WAREHOUSE_PROPS,
+} from "./props.js";
 
 export interface Obstacle {
   id: string;
@@ -25,6 +39,90 @@ export const MANSION_OBSTACLES: readonly Obstacle[] = [
     minZ: prop.minZ,
     maxZ: prop.maxZ,
   })),
+  ...DINING_ROOM_PROPS.map((prop) => ({
+    id: prop.id,
+    minX: prop.minX,
+    maxX: prop.maxX,
+    minZ: prop.minZ,
+    maxZ: prop.maxZ,
+  })),
+  ...LOUNGE_PROPS.map((prop) => ({
+    id: prop.id,
+    minX: prop.minX,
+    maxX: prop.maxX,
+    minZ: prop.minZ,
+    maxZ: prop.maxZ,
+  })),
+  ...GAME_ROOM_PROPS.map((prop) => ({
+    id: prop.id,
+    minX: prop.minX,
+    maxX: prop.maxX,
+    minZ: prop.minZ,
+    maxZ: prop.maxZ,
+  })),
+  ...KITCHEN_PROPS.map((prop) => ({
+    id: prop.id,
+    minX: prop.minX,
+    maxX: prop.maxX,
+    minZ: prop.minZ,
+    maxZ: prop.maxZ,
+  })),
+  ...NORTH_HALL_PROPS.map((prop) => ({
+    id: prop.id,
+    minX: prop.minX,
+    maxX: prop.maxX,
+    minZ: prop.minZ,
+    maxZ: prop.maxZ,
+  })),
+  ...BEDROOM_PROPS.map((prop) => ({
+    id: prop.id,
+    minX: prop.minX,
+    maxX: prop.maxX,
+    minZ: prop.minZ,
+    maxZ: prop.maxZ,
+  })),
+  ...BATHROOM_PROPS.map((prop) => ({
+    id: prop.id,
+    minX: prop.minX,
+    maxX: prop.maxX,
+    minZ: prop.minZ,
+    maxZ: prop.maxZ,
+  })),
+  ...OFFICE_PROPS.map((prop) => ({
+    id: prop.id,
+    minX: prop.minX,
+    maxX: prop.maxX,
+    minZ: prop.minZ,
+    maxZ: prop.maxZ,
+  })),
+  ...MASTER_BEDROOM_PROPS.map((prop) => ({
+    id: prop.id,
+    minX: prop.minX,
+    maxX: prop.maxX,
+    minZ: prop.minZ,
+    maxZ: prop.maxZ,
+  })),
+  ...WAREHOUSE_PROPS.map((prop) => ({
+    id: prop.id,
+    minX: prop.minX,
+    maxX: prop.maxX,
+    minZ: prop.minZ,
+    maxZ: prop.maxZ,
+  })),
+  ...ISLAND_TREES.map((prop) => ({
+    id: prop.id,
+    minX: prop.minX,
+    maxX: prop.maxX,
+    minZ: prop.minZ,
+    maxZ: prop.maxZ,
+  })),
+  ...ISLAND_ROCKS.map((prop) => ({
+    id: prop.id,
+    minX: prop.minX,
+    maxX: prop.maxX,
+    minZ: prop.minZ,
+    maxZ: prop.maxZ,
+  })),
   ...MANSION_WALLS.map((wall) => ({
     id: wall.id,
     minX: wall.minX,
@@ -33,6 +131,23 @@ export const MANSION_OBSTACLES: readonly Obstacle[] = [
     maxZ: wall.maxZ,
   })),
 ];
+
+export function getActiveMansionObstacles(openDoorIds: readonly string[]): readonly Obstacle[] {
+  const openDoors = new Set(openDoorIds);
+
+  return [
+    ...MANSION_OBSTACLES,
+    ...CLOSED_DOOR_OBSTACLES.filter((obstacle) => !openDoors.has(obstacle.doorId)).map(
+      (obstacle) => ({
+        id: obstacle.id,
+        minX: obstacle.minX,
+        maxX: obstacle.maxX,
+        minZ: obstacle.minZ,
+        maxZ: obstacle.maxZ,
+      }),
+    ),
+  ];
+}
 
 export function resolveCollisions(position: MutablePosition, obstacles: readonly Obstacle[]): void {
   for (const obstacle of obstacles) {

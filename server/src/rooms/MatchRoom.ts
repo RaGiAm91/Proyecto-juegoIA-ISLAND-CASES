@@ -8,6 +8,8 @@ import {
   COUNTDOWN_SECONDS,
   DEFAULT_PLAYER_NAME,
   debugSetPositionSchema,
+  DOOR_BY_ID,
+  doorInteractSchema,
   emptyPayloadSchema,
   GAME_EVENT_BY_CLUE,
   HUB_INTERACTABLE_BY_ID,
@@ -17,11 +19,12 @@ import {
   isInStartRoom,
   islandSpawnPoint,
   isClueInRange,
+  isDoorInRange,
   isHubInteractableInRange,
   joinOptionsSchema,
   matchVoteSchema,
   MATCH_PHASES,
-  MANSION_OBSTACLES,
+  getActiveMansionObstacles,
   MAX_PLAYERS,
   playerInputSchema,
   PLAYER_SPEED,
@@ -31,6 +34,7 @@ import {
 } from "@island-cases/shared";
 import type {
   DebugSetPositionPayload,
+  DoorInteractPayload,
   HubInteractPayload,
   InspectPayload,
   JoinOptions,
@@ -42,6 +46,22 @@ import { Room, type Client, type CloseCode, validate } from "colyseus";
 import { DEFAULT_TIMINGS, MatchFlow, type MatchTimings } from "../gameplay/matchFlow.js";
 import { storeMatchResult } from "../gameplay/matchResults.js";
 import { MatchState, PlayerState, TeamState } from "./schema/MatchState.js";
+
+const DOOR_AUTO_CLOSE_SECONDS = 1.1;
+const DOOR_CLOSE_DELAY_SECONDS = 0.35;
+const DOOR_CLEARANCE = 1.2;
+
+function isPlayerInDoorway(
+  door: { axis: "x" | "z"; x: number; z: number; width: number },
+  x: number,
+  z: number,
+): boolean {
+  const halfSpan = door.width / 2 + 0.35;
+
+  return door.axis === "z"
+    ? Math.abs(x - door.x) <= DOOR_CLEARANCE && Math.abs(z - door.z) <= halfSpan
+    : Math.abs(z - door.z) <= DOOR_CLEARANCE && Math.abs(x - door.x) <= halfSpan;
+}
 
 function scaledTimings(): MatchTimings {
   const scale = Number(process.env.MATCH_TIME_SCALE ?? "1");
@@ -62,6 +82,7 @@ export class MatchRoom extends Room {
   private readonly lastInputs = new Map<string, PlayerInput>();
   private readonly lastSequences = new Map<string, number>();
   private flow = new MatchFlow("pending");
+  private readonly doorCloseTimers = new Map<string, number>();
 
   override messages = {
     [CLIENT_MESSAGES.PLAYER_INPUT]: validate(
@@ -140,6 +161,27 @@ export class MatchRoom extends Room {
         );
 
         client.send(SERVER_MESSAGES.HUB_PANEL, panel);
+      },
+    ),
+    [CLIENT_MESSAGES.DOOR_INTERACT]: validate(
+      doorInteractSchema,
+      (client: Client, payload: DoorInteractPayload) => {
+        const player = this.state.players.get(client.sessionId);
+        const door = DOOR_BY_ID.get(payload.doorId);
+
+        if (
+          !player ||
+          !player.connected ||
+          !player.alive ||
+          !door ||
+          this.state.openDoors.includes(payload.doorId) ||
+          !isDoorInRange(door, player.x, player.z)
+        ) {
+          return;
+        }
+
+        this.state.openDoors.push(payload.doorId);
+        this.doorCloseTimers.set(payload.doorId, DOOR_AUTO_CLOSE_SECONDS);
       },
     ),
     [CLIENT_MESSAGES.DEBUG_SET_POSITION]: validate(
@@ -235,6 +277,7 @@ export class MatchRoom extends Room {
   override onDispose(): void {
     this.lastInputs.clear();
     this.lastSequences.clear();
+    this.doorCloseTimers.clear();
   }
 
   private ensureTeam(team: number): void {
@@ -250,8 +293,10 @@ export class MatchRoom extends Room {
 
     this.state.teams.clear();
     this.state.eventLog.clear();
+    this.state.openDoors.clear();
     this.lastInputs.clear();
     this.lastSequences.clear();
+    this.doorCloseTimers.clear();
 
     for (const [sessionId, player] of this.state.players) {
       player.team = assignTeam(index);
@@ -319,6 +364,45 @@ export class MatchRoom extends Room {
     }
   }
 
+  private updateDoorTimers(dt: number): void {
+    for (const [doorId, remaining] of this.doorCloseTimers) {
+      if (!this.state.openDoors.includes(doorId)) {
+        this.doorCloseTimers.delete(doorId);
+        continue;
+      }
+
+      const door = DOOR_BY_ID.get(doorId);
+
+      if (!door) {
+        this.doorCloseTimers.delete(doorId);
+        continue;
+      }
+      const occupied = [...this.state.players.values()].some(
+        (player) => player.connected && player.alive && isPlayerInDoorway(door, player.x, player.z),
+      );
+
+      if (occupied) {
+        this.doorCloseTimers.set(doorId, DOOR_CLOSE_DELAY_SECONDS);
+        continue;
+      }
+
+      const next = remaining - dt;
+
+      if (next > 0) {
+        this.doorCloseTimers.set(doorId, next);
+        continue;
+      }
+
+      const index = this.state.openDoors.indexOf(doorId);
+
+      if (index >= 0) {
+        this.state.openDoors.splice(index, 1);
+      }
+
+      this.doorCloseTimers.delete(doorId);
+    }
+  }
+
   private step(dt: number): void {
     this.flow.update(dt);
     this.syncFlow();
@@ -344,6 +428,10 @@ export class MatchRoom extends Room {
   }
 
   private moveAndGather(dt: number): void {
+    this.updateDoorTimers(dt);
+
+    const obstacles = getActiveMansionObstacles([...this.state.openDoors]);
+
     for (const [sessionId, player] of this.state.players) {
       if (!player.connected || !player.alive) {
         continue;
@@ -355,7 +443,7 @@ export class MatchRoom extends Room {
         continue;
       }
 
-      applyMovement(player, input, PLAYER_SPEED, dt, ROOM_BOUNDS, MANSION_OBSTACLES);
+      applyMovement(player, input, PLAYER_SPEED, dt, ROOM_BOUNDS, obstacles);
       player.rotation = input.yaw;
 
       if (this.state.phase !== MATCH_PHASES.PLAYING) {

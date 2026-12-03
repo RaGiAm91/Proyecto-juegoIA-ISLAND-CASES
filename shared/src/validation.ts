@@ -4,6 +4,7 @@ import type { MatchVote } from "./flow.js";
 import { MAX_PLAYER_NAME_LENGTH, MIN_PLAYER_NAME_LENGTH, ROOM_BOUNDS } from "./constants.js";
 import type {
   DebugSetPositionPayload,
+  DoorInteractPayload,
   HubInteractPayload,
   InspectPayload,
   JoinOptions,
@@ -35,6 +36,10 @@ export const inspectSchema: z.ZodType<InspectPayload> = z.object({
 
 export const hubInteractSchema: z.ZodType<HubInteractPayload> = z.object({
   interactableId: z.string().min(1).max(64),
+});
+
+export const doorInteractSchema: z.ZodType<DoorInteractPayload> = z.object({
+  doorId: z.string().min(1).max(64),
 });
 
 export const joinOptionsSchema: z.ZodType<JoinOptions> = z.object({

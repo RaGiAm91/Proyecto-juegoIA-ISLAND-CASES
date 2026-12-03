@@ -15,17 +15,18 @@ shared/   protocolo, tipos, constantes, validación, matemáticas, estructura, c
 - `constants.ts`: versión de protocolo, nombre de sala, límites, equipos, cuenta atrás, ritmos, interacción y predicción.
 - `types.ts`: entrada de movimiento, opciones de entrada, vistas de jugador, equipo y estado.
 - `messages.ts`: nombres y payloads tipados de mensajes cliente-servidor.
-- `validation.ts`: esquemas Zod para entradas, nombres, inspección e interacción con el hub.
+- `validation.ts`: esquemas Zod para entradas, nombres, inspección, interacción con el hub y apertura de puertas.
 - `clues.ts`: definiciones de pistas, búsqueda por proximidad y comprobación de rango.
 - `events.ts`: definiciones de eventos, búsqueda por pista disparadora y evento mortal.
-- `hub.ts`: puntos interactivos del vestíbulo, destinos y contenido del panel.
+- `hub.ts`: puntos interactivos del vestíbulo, placas de las habitaciones, destinos y contenido del panel.
 - `spectator.ts`: selección pura del objetivo de espectador.
 - `lobby.ts`: asignación de parejas y condición pura para iniciar la partida.
 - `mansion.ts`: zonas, muros, huecos de puerta y utilidades puras de la estructura de la mansión.
+- `doors.ts`: definiciones compartidas de puertas, obstáculos de hoja cerrada y búsqueda por proximidad.
 - `math.ts`: movimiento planar, normalización, límites, interpolación angular y suavizado.
 - `world.ts`: obstáculos AABB de la mansión y resolución de colisiones circle-vs-AABB.
 - El servidor aplica `applyMovement` en su tick autoritativo y el cliente usa la misma función para predicción local.
-- Ambos pasan `MANSION_OBSTACLES` a `applyMovement`, así que la predicción y la autoridad resuelven las mismas colisiones.
+- Ambos pasan `getActiveMansionObstacles(openDoors)` a `applyMovement`, así que la predicción y la autoridad resuelven las mismas colisiones.
 
 ## Flujo de red
 
@@ -34,6 +35,7 @@ mensaje lobby:ready -> MatchRoom -> fase WAITING/COUNTDOWN/PLAYING
 input del cliente -> mensaje player:input -> MatchRoom
 E cerca de una pista -> mensaje clue:inspect -> MatchRoom
 E cerca de un punto del hub -> mensaje hub:interact -> MatchRoom
+E cerca de una puerta cerrada -> mensaje door:interact -> MatchRoom
 MatchRoom -> mensaje hub:panel solo al solicitante -> HUD del directorio o tablón
 MatchRoom -> evento asociado y posible muerte -> estado autoritativo
 MatchRoom -> estado autoritativo -> delta patches -> clientes
@@ -60,30 +62,46 @@ cliente -> interpolación -> personajes remotos
 - Babylon `Engine` + `Scene` + `ArcRotateCamera`.
 - Imports específicos de Babylon y side-effects de `Ray`/builders para mantener el bundle bajo control.
 - Blockout construido con primitivas y materiales PBR a partir de la estructura compartida de la mansión.
-- La planta tiene cinco zonas: vestíbulo, biblioteca, salón principal, comedor y galería.
+- La planta tiene once zonas: vestíbulo, biblioteca, salón principal, comedor, cocina, pasillo norte, dormitorio, baño, salón de estar, galería y despacho.
 - El vestíbulo mide 8×12 unidades y sus tres salidas tienen 3,2 unidades de ancho.
-- Los muros exteriores y los tabiques se generan desde `MANSION_WALLS`; los huecos desde `MANSION_DOORWAYS`.
+- Los muros exteriores y los tabiques se generan desde `MANSION_WALLS`; los huecos y sus dinteles desde `MANSION_DOORWAYS`.
 - Personajes placeholder con cuerpo, cabeza, sombrero, sombra y placa de nombre.
 - La cámara sigue al jugador local; los remotos se interpolan.
-- La cámara gira solo en horizontal al pasar el ratón sobre el canvas, sin necesidad de hacer clic o arrastrar; la rueda controla el zoom y el ángulo vertical queda fijo en una vista elevada.
-- El control de seguimiento de la cámara ajusta la rapidez con que el objetivo sigue al jugador; el giro con el ratón permanece fijo y el valor por defecto es 70%.
+- Al pulsar `Listo` se bloquea el puntero sobre el canvas: el ratón se oculta y gira la cámara solo en horizontal con su movimiento X; `Esc` libera el cursor y un clic en el canvas durante la partida lo vuelve a capturar.
+- El giro horizontal no tiene límite de vueltas; la rueda controla el zoom y el ángulo vertical queda fijo en una vista elevada.
+- El control de sensibilidad ajusta la velocidad de giro horizontal de la cámara; el objetivo sigue al jugador a ritmo fijo y el valor por defecto es 35%.
 - Los muros y muebles entre la cámara y el jugador se vuelven semitransparentes con un fundido corto.
+- Solo la sala activa del jugador mantiene muebles, luces, partículas, marcadores y personajes remotos activos; el resto de habitaciones conservan muros, suelo y techo con las matrices world congeladas.
+- `RoomDetailController` clasifica los detalles por `findMansionZone` y detiene el fuego cuando la biblioteca no está activa.
 - La mesa, las sillas y la chimenea tienen obstáculos AABB en `shared/world.ts` que coinciden con el blockout.
-- El vestíbulo es la primera zona detallada: alfombra, consola, perchero y atril del libro de visitas.
+- El vestíbulo es la primera zona detallada: alfombra, consola y atril del libro de visitas.
 - Los muebles del vestíbulo se definen en `shared/props.ts` y se renderizan desde esos mismos datos.
-- El vestíbulo se refuerza con puerta principal, candelabro, apliques, marco de alfombra, guías emisivas y marcadores de puntos del hub.
-- La ventana y la puerta principal tienen huecos visuales recortados en los muros; las colisiones compartidas siguen siendo sólidas.
+- El vestíbulo se refuerza con puerta principal en `x=-5.5`, ligeramente a la derecha y sin transom azul, consola ampliada, candelabro, marco de alfombra y marcadores de puntos del hub, sin apliques ni sujetaropas de pared.
+- El comedor está al oeste del vestíbulo (`x -22..-10`, `z -10..2`), casi el doble que antes, con mesa girada de 4×6, seis sillas en los lados largos, dos bibliotecas, consola TV en la pared izquierda y lámpara, sin apliques ni mueble en la esquina; los datos están en `shared/props.ts` y `shared/world.ts`.
+- La sala de juegos combina la mesa de cartas con billar, ajedrez, diana en el lado derecho de la pared del fondo y un mueble porta-dardos; el antiguo espacio del este es el salón de estar con sofás y mesa baja.
+- La galería vuelve a sus límites originales (`x 4..10`, `z 0..10`) y conserva la ventana y los cuatro retratos.
+- El ala noroeste añade cocina (`x -22..-16`), pasillo norte (`x -16..-13.5`), dormitorio (`x -13.5..-10`, `z 2..7`) y baño (`x -13.5..-10`, `z 7..10`), comunicados con el comedor, la biblioteca y entre sí por puertas con hojas animadas.
+- El despacho ocupa la franja este (`x 10..16`, `z 0..10`), con suelo y techo propios, muebles de oficina y acceso desde la galería.
+- Los muebles de las habitaciones nuevas viven en `shared/props.ts` y generan obstáculos compartidos desde `shared/world.ts`.
+- La televisión de época usa `Television_01` de Poly Haven (CC0, texturas 1K) en `client/public/models/television_01`, escalada a 3× sobre la consola de la pared izquierda del comedor y orientada hacia la mesa con sillas.
+- La ventana y la puerta principal tienen huecos visuales recortados en los muros; la ventana está ligeramente a la izquierda del centro para no cruzar el tabique, su marco dorado queda continuo en las cuatro esquinas, muestra un paisaje nocturno desde `client/public/paintings/night-view.png` y las colisiones compartidas siguen siendo sólidas.
+- No quedan placas ni sujetaropas de pared: `HUB_DOOR_SIGNS` está vacío y las habitaciones se identifican por los puntos del hub.
+- Cada hueco de `MANSION_DOORWAYS` tiene una hoja de madera con marco, paneles y tirador; al acercarse aparece `Abrir puerta: <destino>` y `E` envía `door:interact`, que abre la hoja y retira su obstáculo en ambos lados.
+- La pared este muestra cuatro cuadros pixel art distintos: las fuentes SVG editables y sus renders PNG están en `client/public/paintings`, cada cuadro en un plano orientado al interior sin caras duplicadas.
+- La mesa de juego queda dentro de la sala de juegos y la chimenea del fondo incluye una pila de troncos, partículas de fuego generadas con una textura procedural y crepitación sintetizada con Web Audio, con volumen según la distancia al jugador.
+- La sombra y el anillo de selección del jugador se elevan por encima de las alfombras y marcos del suelo para evitar z-fighting.
 - Los marcadores de puntos del hub son emisivos; el HUD bloquea el movimiento mientras el panel está abierto y `Esc` lo cierra.
 - `__islandCasesDebug.setCameraAlpha(alpha)` permite girar la cámara desde E2E para verificar el movimiento relativo a la cámara.
 - `__islandCasesDebug.setPlayerPosition(x, z)` usa un mensaje DEV-only validado para colocar al jugador en E2E sin depender de temporizadores del navegador.
 - El aviso central de muerte se desvanece tras 3,6 s; en espectador queda una insignia compacta con el objetivo.
-- El modelo caído se eleva para no atravesar el suelo y oculta su sombra y anillo de jugador local.
+- El modelo caído se eleva para no atravesar el suelo, mantiene su tamaño original y oculta su sombra y anillo de jugador local.
 - Cada pista tiene un marcador emisivo en 3D que desaparece cuando el equipo la registra.
 
 ## Colisiones
 
 - Los personajes se modelan como círculos de `PLAYER_RADIUS` y los obstáculos como AABB estáticos.
-- `MANSION_OBSTACLES` incluye muebles, muros exteriores y tabiques; los huecos de puerta quedan libres.
+- `MANSION_OBSTACLES` incluye muebles, muros exteriores y tabiques; `getActiveMansionObstacles` añade las hojas de las puertas aún cerradas.
+- `door:interact` valida el id compartido, la distancia y que la puerta siga cerrada; `openDoors` se sincroniza en el estado y el cliente anima cada hoja con bisagras.
 - `resolveCollisions` empuja al jugador hacia el lado más cercano o fuera de la cara del AABB más próxima.
 - El cliente y el servidor usan el mismo layout, por lo que la predicción local no atraviesa muebles ni tabiques.
 
@@ -121,6 +139,29 @@ cliente -> interpolación -> personajes remotos
 - El servidor ignora input e inspecciones de jugadores muertos y recalcula espectadores al entrar, salir, desconectarse, reconectarse o reiniciar el lobby.
 - El cliente congela al personaje muerto, desactiva su prompt de interacción y mueve la cámara hacia el objetivo de espectador.
 - El HUD muestra el último evento, una superposición de muerte y el nombre del jugador observado.
+
+## Dormitorio principal, isla y almacén
+
+- `shared/mansion.ts` añade `master-bedroom` junto al despacho, con puerta `office-bedroom-door`, y `warehouse` al sureste de la isla, con puerta `warehouse-door`.
+- `shared/props.ts` define cama grande, armario, cómoda y mesita en el dormitorio principal; estanterías y cajas en el almacén.
+- El cliente modela una radio de época sobre la mesita del dormitorio principal.
+- `shared/island.ts` define árboles y rocas como obstáculos compartidos; `ROOM_BOUNDS` se ajusta a 39 y la isla mantiene un lóbulo de terreno bajo el almacén.
+- `buildTestRoom.ts` crea arena, hierba, agua, caminos anchos en bucle, vegetación densa y el almacén con techo más bajo que la mansión.
+- La isla usa instancias de modelos reales de Kenney Nature Kit (CC0) para árboles, rocas, hierba, flores, barro de los caminos, arbustos, tocones, setas, troncos y dos canoas; también usa tablones y una valla del mismo pack para el muelle y el entorno del almacén. Los GLB están en `client/public/models/nature-kit` y la licencia en `client/public/models/nature-kit/License.txt`.
+- Los modelos cargados se registran como detalles de la zona `island`, por lo que solo se renderizan cuando el jugador está fuera de la mansión; las formas procedurales de árboles y rocas quedan como respaldo si falla la carga.
+
+## Audio
+
+- `client/game/audio/FireAudio.ts` genera el crepitar de la chimenea con Web Audio y sube su volumen al acercarse.
+- `client/game/audio/InteractionAudio.ts` sintetiza el chirrido de puerta y el aviso de pista registrada sin assets ni dependencias nuevas.
+- `client/game/audio/AmbientAudio.ts` reproduce una pista ambiental distinta por zona con fundido al cambiar de estancia; arranca tras la primera interacción del usuario.
+- Las pistas están en `client/public/audio/music/` y se silencian al disposed del scene.
+
+### Créditos de música
+
+- "Bathed in the Light" — Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0. https://creativecommons.org/licenses/by/4.0/
+- "Chill Wave" — Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0. https://creativecommons.org/licenses/by/4.0/
+- "Magic Forest" — Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0. https://creativecommons.org/licenses/by/4.0/
 
 ## Siguientes cortes verticales
 

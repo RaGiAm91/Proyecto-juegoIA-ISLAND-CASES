@@ -50,6 +50,7 @@ export const MatchState = schema(
     players: t.map(PlayerState),
     teams: t.map(TeamState),
     eventLog: t.array("string"),
+    openDoors: t.array("string"),
   },
   "MatchState",
 );
