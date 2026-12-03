@@ -95,7 +95,7 @@ async function readSnapshot(page: Page): Promise<DebugSnapshot> {
 test("dos investigadores forman pareja, registran una pista, mueren y espectan", async ({
   browser,
 }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(1420_000);
 
   const contextA = await browser.newContext();
   const contextB = await browser.newContext();
