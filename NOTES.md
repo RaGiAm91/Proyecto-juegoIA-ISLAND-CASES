@@ -1,0 +1,87 @@
+# Island Cases — Premium Pass notes
+
+Working notes for the `feature/premium-pass` branch: audit, decisions, plan and status.
+Gameplay text in the game stays in Spanish (the players are Spanish students and the
+existing UI, tests and docs are Spanish). These notes are in English.
+
+## 1. Audit (start of the pass)
+
+### What exists
+
+| Area              | State                                                                                                                                                                                                                                                                                                             |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stack             | npm workspaces: `shared` (pure TS), `server` (Express 5 + Colyseus 0.18, Zod), `client` (Vite 8, React 19, Babylon 9, Colyseus SDK). Vitest, Playwright, ESLint, Prettier, dependency-cruiser. CI promotes `adil`/`ramon` → `pruebas` → `main`.                                                                   |
+| Island            | Circular island (radius 38) built from flat cylinders, Kenney Nature Kit trees/rocks/flowers (instanced, CC0), wooden dock, warehouse, sand paths. Spawn plaza at (-7, -24), 14 m south of the front door.                                                                                                        |
+| Mansion           | 11 rooms on a 44×20 m footprint (hall, library, game room, dining room, kitchen, corridors, bedrooms, gallery, office...), procedural walls, animated doors (E to open, server-authoritative), Poly Haven props, fireplace particles, paintings. Only the active room renders its details (good for performance). |
+| Netcode           | Server-authoritative movement at 20 Hz with shared `applyMovement` used for client prediction; AABB collisions shared between client and server. Reconnection with `onDrop`/`onReconnect`.                                                                                                                        |
+| Lobby             | Players auto-paired by join order. "Ready" = standing inside the start room. 3 s countdown.                                                                                                                                                                                                                       |
+| Match flow        | `MatchFlow`: LOBBY → BRIEFING → VOTE (3 of 4 placeholder ids) → ROOM (**spacebar mashing**) → ELIMINATION → FINAL. Splits survivors into **2 random teams every round**, ignoring the lobby pairs. Results JSON at `/api/matches/:id/result`.                                                                     |
+| Death / spectator | A clue (guest book) triggers a fatal event; dead players fall over and the camera follows a teammate. No free camera.                                                                                                                                                                                             |
+| Menus / cards     | Start card, lobby list, dossier, hub panel, `MatchOverlay` (plain buttons for vote, scores, winner name). Georgia serif.                                                                                                                                                                                          |
+| Audio             | 3 Incompetech tracks (CC-BY) switched per room; synthesized fire, door and clue sounds.                                                                                                                                                                                                                           |
+| Tests             | 83 unit tests, 1 two-player Playwright E2E, server bot test.                                                                                                                                                                                                                                                      |
+
+### What is weak
+
+1. **Camera pitch is locked** (`CAMERA_FIXED_BETA`): you can only turn left/right. Combined with a near-black
+   sky, dense fog (`0.035` exp2) and a flat box mansion with no facade, **the mansion entrance is hard to find**
+   (reported by the user). The front door is also closed and needs `E`.
+2. **Two competing state machines** (`phase` WAITING/COUNTDOWN/PLAYING and `flowPhase`), two notions of team
+   (`team` vs `flowTeam`) and two notions of death (`alive` vs `flowStatus`).
+3. **No real games**: the only minigame is spacebar mashing. No arenas, no bots, no solo mode.
+4. Teams formed in the lobby are thrown away each round.
+5. No host/guide, no results with stats, no free-fly spectator, no feedback (shake, flashes, particles, stingers).
+6. Visuals: no post-processing, no shadows on characters, no glow, flat island, capsule characters.
+7. UI: functional but not cohesive; mixed sizes, no animation, no vote "game show" feel.
+8. A fatal clue in the entrance hall kills players during what should be the safe intro.
+
+## 2. Decisions
+
+- **Keep the stack and architecture.** No rewrite: the mansion, island, doors, props, prediction and collision
+  code are kept. The match logic is replaced by a single round director because the old one could not express
+  pairs, bots or physical games.
+- **One state machine** on the server: `LOBBY → INTRO → BRIEFING → VOTE → ROOM_INTRO → ROOM_PLAY → ROOM_RESULT → (VOTE | FINAL)`.
+- **Pure simulation core** (`server/src/game/`): the director and the six games work on plain objects with an
+  injectable RNG, so complete matches with bots run headless in unit tests in milliseconds. `MatchRoom` only
+  adapts Colyseus messages and mirrors the simulation into the schema.
+- **Teams of 2 formed in the lobby.** Click a team to join it. A player alone at start gets an **AI partner**.
+  The host can fill empty seats with bot teams (default: fill up to 6 teams, so 1 human + bots is a full game).
+- **Team rule**: a player who dies stays dead (spectator). A team is out when both members are dead. Some games
+  let partners **revive** each other. If every remaining team dies in the same room, the team whose last member
+  fell last is spared (no "nobody wins" rounds).
+- **Winner**: last team standing. If more than one team survives the 4th room, the team with the highest total
+  score wins (score = 100 per room survived per player + game points + 25 per revive).
+- **Rooms are separate arenas** reached through a fade transition from the entrance hall. Each arena is styled as
+  a mansion room with its own lighting. Reason: the existing rooms are 6×10 m, far too small for 20 players,
+  and changing them would break the mansion layout the other developer built.
+- **Front door permanently open**, gathering point moved to the entrance hall (directly behind the door).
+- **Camera**: free pitch with the mouse (limited so the camera never goes under the floor), wider zoom range.
+- **Slow motion** cannot slow an authoritative multiplayer server, so it is a client-side effect: animation time
+  scale, desaturation and chromatic aberration pulse for ~0.8 s on eliminations near you.
+- **Audio**: UI clicks, countdown beeps, stingers and whooshes are synthesized with Web Audio (no asset, no
+  licence issue). Music uses Incompetech (CC-BY, credited).
+- **Clues** stay as optional lore collectibles in the mansion, but the guest book is no longer lethal.
+
+## 3. The six games
+
+| Id            | Card | Title                | Summary                                                                                                        | Team mechanic                                                                      |
+| ------------- | ---- | -------------------- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `last-tile`   | ♠    | La Última Baldosa    | Floor of tiles over a void. Rings and random tiles flash and fall. Survive the time.                           | —                                                                                  |
+| `red-light`   | ♣    | El Retrato Observa   | Cross the gallery. Move while the portrait looks at you and you die.                                           | Walking next to your partner gives +20 % speed.                                    |
+| `suit-memory` | ♦    | Memoria de Palos     | Tiles show card suits, then hide them. Stand on the called suit before the rest fall.                          | —                                                                                  |
+| `clock-sweep` | ♥    | Las Agujas del Reloj | Giant clock: jump over the sweeping hands.                                                                     | A hit player is **downed**; the partner revives by standing next to them.          |
+| `throne`      | ♠    | El Trono             | King of the hill on a platform over a void; shove (E) rivals off. Bottom half of teams by score is eliminated. | Team score.                                                                        |
+| `black-card`  | ♥    | La Carta Negra       | Hot potato: the black card burns its holder when the fuse ends. Tag someone to pass it.                        | You cannot pass it to your partner, but your partner can **take** it from you (E). |
+
+## 4. Plan (phases)
+
+1. Audit and plan (this file).
+2. Core loop: lobby teams, solo bots, intro, host briefing, vote, round manager, results.
+3. The six games (server simulation + bot AI + client arenas).
+4. Island, mansion facade, lighting, assets, credits.
+5. UI/UX redesign and audio polish.
+6. Testing and bug fixing.
+
+## 5. Status
+
+Updated at the end of each phase (see bottom of this file).
