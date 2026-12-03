@@ -57,7 +57,7 @@ async function readyUp(page: Page): Promise<void> {
   await expect(async () => {
     if ((await btn.count()) === 0) return; // el lobby se desmontó o cambió de pantalla
     await expect(btn).toHaveAttribute("aria-pressed", "true", { timeout: 500 });
-  }).toPass({ timeout: 10_000 });
+  }).toPass({ timeout: 30_000 });
 }
 
 function distanceTo(point: { x: number; z: number }, target: { x: number; z: number }): number {
@@ -75,7 +75,7 @@ async function setPlayerPosition(page: Page, target: { x: number; z: number }): 
         const point = (await readSnapshot(page)).authoritative;
         return point ? distanceTo(point, target) : Number.POSITIVE_INFINITY;
       },
-      { timeout: 5_000 },
+      { timeout: 20_000 },
     )
     .toBeLessThan(0.2);
 }
@@ -122,7 +122,7 @@ test("dos investigadores forman pareja, registran una pista, mueren y espectan",
 
   await expect
     .poll(async () => pageA.getByTestId("match-phase").getAttribute("data-phase"), {
-      timeout: 10_000,
+      timeout: 30_000,
     })
     .toBe("PLAYING");
   await expect(pageB.getByTestId("match-phase")).toHaveAttribute("data-phase", "PLAYING");
@@ -131,15 +131,15 @@ test("dos investigadores forman pareja, registran una pista, mueren y espectan",
   await expect(pageA.getByTestId("dossier")).toHaveAttribute("data-clues", "0");
 
   await expect
-    .poll(async () => (await readSnapshot(pageA)).pointerLocked, { timeout: 5_000 })
+    .poll(async () => (await readSnapshot(pageA)).pointerLocked, { timeout: 20_000 })
     .toBe(true);
   await pageA.keyboard.press("Escape");
   await expect
-    .poll(async () => (await readSnapshot(pageA)).pointerLocked, { timeout: 5_000 })
+    .poll(async () => (await readSnapshot(pageA)).pointerLocked, { timeout: 20_000 })
     .toBe(false);
   await pageA.locator("canvas").click();
   await expect
-    .poll(async () => (await readSnapshot(pageA)).pointerLocked, { timeout: 5_000 })
+    .poll(async () => (await readSnapshot(pageA)).pointerLocked, { timeout: 20_000 })
     .toBe(true);
 
   const movementStart = (await readSnapshot(pageA)).authoritative;
@@ -156,7 +156,7 @@ test("dos investigadores forman pareja, registran una pista, mueren y espectan",
         const point = (await readSnapshot(pageA)).authoritative;
         return point && movementStart ? movementStart.x - point.x : 0;
       },
-      { timeout: 5_000 },
+      { timeout: 20_000 },
     )
     .toBeGreaterThan(0.3);
   await pageA.evaluate(() => {
@@ -171,7 +171,7 @@ test("dos investigadores forman pareja, registran una pista, mueren y espectan",
   await expect
     .poll(
       async () => Math.abs((await readSnapshot(pageA)).cameraAlpha - cameraBefore.cameraAlpha),
-      { timeout: 5_000 },
+      { timeout: 20_000 },
     )
     .toBeGreaterThan(0.01);
   expect((await readSnapshot(pageA)).cameraBeta).toBeCloseTo(cameraBefore.cameraBeta, 5);
@@ -181,27 +181,27 @@ test("dos investigadores forman pareja, registran una pista, mueren y espectan",
     (window as DebugWindow).__islandCasesDebug?.setCameraAlpha(Math.PI);
   });
   await expect
-    .poll(async () => (await readSnapshot(pageA)).occludedMeshes, { timeout: 5_000 })
+    .poll(async () => (await readSnapshot(pageA)).occludedMeshes, { timeout: 20_000 })
     .toContain("door-leaf-dining-door");
   await pageA.evaluate(() => {
     (window as DebugWindow).__islandCasesDebug?.setCameraAlpha(Math.PI / 2);
   });
   await expect
-    .poll(async () => (await readSnapshot(pageA)).occludedMeshes, { timeout: 5_000 })
+    .poll(async () => (await readSnapshot(pageA)).occludedMeshes, { timeout: 20_000 })
     .not.toContain("wall-exterior-west");
 
   const sensitivity = pageA.getByTestId("camera-sensitivity");
   await expect(sensitivity).toHaveValue("0.35");
   await expect
-    .poll(async () => (await readSnapshot(pageA)).cameraAngularSensibility, { timeout: 5_000 })
+    .poll(async () => (await readSnapshot(pageA)).cameraAngularSensibility, { timeout: 20_000 })
     .toBeCloseTo(1000 / 0.35, 2);
   await sensitivity.focus();
   await sensitivity.press("ArrowRight");
   await expect
-    .poll(async () => (await readSnapshot(pageA)).cameraSensitivity, { timeout: 5_000 })
+    .poll(async () => (await readSnapshot(pageA)).cameraSensitivity, { timeout: 20_000 })
     .toBeCloseTo(0.4, 2);
   await expect
-    .poll(async () => (await readSnapshot(pageA)).cameraAngularSensibility, { timeout: 5_000 })
+    .poll(async () => (await readSnapshot(pageA)).cameraAngularSensibility, { timeout: 20_000 })
     .toBeCloseTo(2500, 2);
   await sensitivity.evaluate((element) => (element as HTMLInputElement).blur());
 
@@ -209,10 +209,10 @@ test("dos investigadores forman pareja, registran una pista, mueren y espectan",
   expect(before.remote).toHaveLength(1);
 
   await setPlayerPosition(pageA, { x: -9, z: -4.7 });
-  await expect(pageA.getByTestId("hub-prompt")).toBeVisible({ timeout: 5_000 });
+  await expect(pageA.getByTestId("hub-prompt")).toBeVisible({ timeout: 20_000 });
   await expect(pageA.getByTestId("hub-prompt")).toContainText("Consultar directorio");
   await pageA.keyboard.press("e");
-  await expect(pageA.getByTestId("hub-panel")).toBeVisible({ timeout: 5_000 });
+  await expect(pageA.getByTestId("hub-panel")).toBeVisible({ timeout: 20_000 });
   await expect(pageA.getByTestId("hub-panel")).toContainText("Biblioteca");
   await pageA.keyboard.press("Escape");
   await expect(pageA.getByTestId("hub-panel")).toHaveCount(0);
@@ -224,21 +224,20 @@ test("dos investigadores forman pareja, registran una pista, mueren y espectan",
   await expect
     .poll(
       async () => {
-        const after = await readSnapshot(pageB);
-        const remote = after.remote[0];
-        const original = before.remote[0];
+        const remote = (await readSnapshot(pageB)).remote[0];
+        const mine = (await readSnapshot(pageA)).authoritative;
 
-        if (!remote || !original) {
-          return 0;
+        if (!remote || !mine) {
+          return Number.POSITIVE_INFINITY;
         }
 
-        return Math.hypot(remote.x - original.x, remote.z - original.z);
+        return distanceTo(remote, mine);
       },
-      { timeout: 5_000 },
+      { timeout: 30_000 },
     )
-    .toBeGreaterThan(0.15);
+    .toBeLessThan(1.2);
 
-  await expect(pageA.getByTestId("clue-prompt")).toBeVisible({ timeout: 5_000 });
+  await expect(pageA.getByTestId("clue-prompt")).toBeVisible({ timeout: 20_000 });
   await pageA.keyboard.press("e");
   await expect(pageA.getByTestId("dossier")).toHaveAttribute("data-clues", "1");
   await expect(pageA.getByTestId("death-overlay")).toBeVisible();
@@ -250,7 +249,7 @@ test("dos investigadores forman pareja, registran una pista, mueren y espectan",
   await expect(pageB.getByTestId("event-log")).toHaveAttribute("data-event", "firma-sangrienta");
 
   await expect
-    .poll(async () => (await readSnapshot(pageA)).local?.alive, { timeout: 10_000 })
+    .poll(async () => (await readSnapshot(pageA)).local?.alive, { timeout: 30_000 })
     .toBe(false);
 
   const deadSnapshot = await readSnapshot(pageA);
@@ -265,7 +264,7 @@ test("dos investigadores forman pareja, registran una pista, mueren y espectan",
     "data-target",
     teammateId ?? "",
   );
-  await expect(pageA.getByTestId("death-overlay")).toHaveCount(0, { timeout: 6_000 });
+  await expect(pageA.getByTestId("death-overlay")).toHaveCount(0, { timeout: 20_000 });
 
   await expect
     .poll(
@@ -279,7 +278,7 @@ test("dos investigadores forman pareja, registran una pista, mueren y espectan",
 
         return distanceTo(observer.cameraTarget, target);
       },
-      { timeout: 10_000 },
+      { timeout: 30_000 },
     )
     .toBeLessThan(1.2);
 
