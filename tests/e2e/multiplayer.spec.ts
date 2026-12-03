@@ -51,9 +51,16 @@ async function join(page: Page, name: string): Promise<void> {
   await expect(page.getByText("EN LÍNEA", { exact: true })).toBeVisible();
 }
 
-async function readyUp(page: Page): Promise<void> {
+async function readyUp(page: Page, { lastPlayer = false } = {}): Promise<void> {
   await page.getByTestId("ready-button").click();
-  await expect(page.getByTestId("ready-button")).toHaveAttribute("aria-pressed", "true");
+  if (lastPlayer) {
+    // el lobby se desmonta al empezar la partida
+    await expect(page.getByTestId("ready-button")).toHaveCount(0);
+    // o mejor, esperar a algo propio del juego, p. ej. el HUD o el canvas:
+    // await expect(page.getByTestId("game-canvas")).toBeVisible();
+  } else {
+    await expect(page.getByTestId("ready-button")).toHaveAttribute("aria-pressed", "true");
+  }
 }
 
 function distanceTo(point: { x: number; z: number }, target: { x: number; z: number }): number {
