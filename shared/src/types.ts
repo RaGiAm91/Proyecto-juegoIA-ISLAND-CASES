@@ -28,6 +28,10 @@ export interface HubInteractPayload {
   interactableId: string;
 }
 
+export interface DoorInteractPayload {
+  doorId: string;
+}
+
 export interface DebugSetPositionPayload {
   x: number;
   z: number;
@@ -58,4 +62,5 @@ export interface MatchStateView {
   players: ReadonlyMap<string, PlayerView>;
   teams: ReadonlyMap<string, TeamView>;
   eventLog: readonly string[];
+  openDoors: readonly string[];
 }

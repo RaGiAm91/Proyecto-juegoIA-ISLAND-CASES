@@ -130,7 +130,7 @@ export function createCharacter(
   shadowMaterial.backFaceCulling = false;
   shadow.material = shadowMaterial;
   shadow.rotation.x = Math.PI / 2;
-  shadow.position.y = 0.02;
+  shadow.position.y = 0.08;
   shadow.isPickable = false;
   shadow.parent = root;
 
@@ -148,7 +148,7 @@ export function createCharacter(
     ringMaterial.disableLighting = true;
     ring.material = ringMaterial;
     ring.rotation.x = Math.PI / 2;
-    ring.position.y = 0.04;
+    ring.position.y = 0.09;
     ring.isPickable = false;
     ring.parent = root;
     groundMeshes.push(ring);
@@ -160,7 +160,6 @@ export function createCharacter(
   return {
     root,
     setAlive: (alive: boolean) => {
-      root.scaling.y = alive ? 1 : 0.35;
       root.rotation.z = alive ? 0 : -Math.PI / 2;
       root.position.y = alive ? 0 : DEAD_BODY_LIFT;
 

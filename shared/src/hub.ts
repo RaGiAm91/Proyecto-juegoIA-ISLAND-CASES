@@ -18,6 +18,16 @@ export interface HubDestination {
   hint: string;
 }
 
+export interface HubDoorSign {
+  id: string;
+  eastLabel: string;
+  westLabel: string;
+  x: number;
+  y: number;
+  z: number;
+  rotationY: number;
+}
+
 export interface HubPanelPayload {
   id: string;
   kind: HubInteractableKind;
@@ -51,6 +61,8 @@ export const HUB_INTERACTABLE_BY_ID: ReadonlyMap<string, HubInteractable> = new 
   HUB_INTERACTABLES.map((interactable) => [interactable.id, interactable]),
 );
 
+export const HUB_DOOR_SIGNS: readonly HubDoorSign[] = [];
+
 export const HUB_DESTINATIONS: readonly HubDestination[] = [
   {
     zoneId: "entrance-hall",
@@ -64,13 +76,18 @@ export const HUB_DESTINATIONS: readonly HubDestination[] = [
   },
   {
     zoneId: "main-hall",
-    label: "Salón principal",
-    hint: "Al este · mesa, sillas y chimenea",
+    label: "Sala de juegos",
+    hint: "Al este · cartas, billar, ajedrez, dardos y chimenea",
   },
   {
     zoneId: "dining-room",
     label: "Comedor",
-    hint: "Más al este · cerrado desde 1954",
+    hint: "Al oeste del vestíbulo · mesa larga y televisión de época",
+  },
+  {
+    zoneId: "lounge",
+    label: "Salón de estar",
+    hint: "Al sureste · sofás y mesa baja",
   },
   {
     zoneId: "portrait-gallery",
