@@ -251,6 +251,9 @@ test("dos investigadores forman pareja, registran una pista, mueren y espectan",
   await expect
     .poll(async () => (await readSnapshot(pageA)).local?.alive, { timeout: 30_000 })
     .toBe(false);
+  await expect
+    .poll(async () => (await readSnapshot(pageA)).local?.y ?? 0, { timeout: 20_000 })
+    .toBeCloseTo(0.34, 2);
 
   const deadSnapshot = await readSnapshot(pageA);
   const teammateId = deadSnapshot.remote[0]?.sessionId;
