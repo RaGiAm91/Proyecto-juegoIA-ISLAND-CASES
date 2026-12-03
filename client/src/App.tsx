@@ -16,7 +16,7 @@ import {
 import styles from "./App.module.css";
 import { NetworkClient, type ConnectionStatus } from "./game/net/NetworkClient";
 import {
-  CAMERA_FOLLOW,
+  CAMERA_SENSITIVITY,
   MatchScene,
   type InteractionFocus,
   type SceneStats,
@@ -46,7 +46,7 @@ export default function App(): React.JSX.Element {
   const [interactionFocus, setInteractionFocus] = useState<InteractionFocus | null>(null);
   const [hubPanel, setHubPanel] = useState<HubPanelPayload | null>(null);
   const [deathNoticeVisible, setDeathNoticeVisible] = useState(false);
-  const [cameraFollow, setCameraFollow] = useState<number>(CAMERA_FOLLOW.default);
+  const [cameraSensitivity, setCameraSensitivity] = useState<number>(CAMERA_SENSITIVITY.default);
   const [stats, setStats] = useState<SceneStats>({ fps: 0, players: 0 });
 
   useEffect(() => {
@@ -61,11 +61,14 @@ export default function App(): React.JSX.Element {
     sceneRef.current?.setInteractionBlocked(false);
   }, []);
 
-  const handleCameraFollowChange = useCallback((event: ChangeEvent<HTMLInputElement>): void => {
-    const value = Number(event.target.value);
-    setCameraFollow(value);
-    sceneRef.current?.setCameraFollow(value);
-  }, []);
+  const handleCameraSensitivityChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>): void => {
+      const value = Number(event.target.value);
+      setCameraSensitivity(value);
+      sceneRef.current?.setCameraSensitivity(value);
+    },
+    [],
+  );
 
   const handleJoin = useCallback(async (): Promise<void> => {
     const canvas = canvasRef.current;
@@ -86,7 +89,7 @@ export default function App(): React.JSX.Element {
       setInteractionFocus,
       handleCloseHubPanel,
     );
-    scene.setCameraFollow(cameraFollow);
+    scene.setCameraSensitivity(cameraSensitivity);
     networkRef.current = network;
     sceneRef.current = scene;
 
@@ -113,6 +116,9 @@ export default function App(): React.JSX.Element {
     } catch (error) {
       setStatus("error");
       setStatusMessage(error instanceof Error ? error.message : "No se pudo conectar.");
+      if (document.pointerLockElement === canvas) {
+        document.exitPointerLock();
+      }
       scene.dispose();
       network.leave();
       sceneRef.current = null;
@@ -123,9 +129,15 @@ export default function App(): React.JSX.Element {
     } finally {
       setConnecting(false);
     }
-  }, [cameraFollow, connecting, handleCloseHubPanel, name]);
+  }, [cameraSensitivity, connecting, handleCloseHubPanel, name]);
 
   const handleLeave = useCallback((): void => {
+    const canvas = canvasRef.current;
+
+    if (canvas && document.pointerLockElement === canvas) {
+      document.exitPointerLock();
+    }
+
     sceneRef.current?.dispose();
     sceneRef.current = null;
     networkRef.current?.leave();
@@ -218,7 +230,17 @@ export default function App(): React.JSX.Element {
                 className={styles.readyButton}
                 data-testid="ready-button"
                 aria-pressed={localReady}
-                onClick={() => networkRef.current?.sendReady(!localReady)}
+                onClick={() => {
+                  if (localReady) {
+                    if (document.pointerLockElement === canvasRef.current) {
+                      document.exitPointerLock();
+                    }
+                  } else {
+                    Promise.resolve(canvasRef.current?.requestPointerLock()).catch(() => undefined);
+                  }
+
+                  networkRef.current?.sendReady(!localReady);
+                }}
               >
                 {localReady ? "Cancelar listo" : "Listo"}
               </button>
@@ -274,13 +296,21 @@ export default function App(): React.JSX.Element {
             !hubPanel && (
               <div
                 className={styles.interactionPrompt}
-                data-testid={interactionFocus.kind === "hub" ? "hub-prompt" : "clue-prompt"}
+                data-testid={
+                  interactionFocus.kind === "hub"
+                    ? "hub-prompt"
+                    : interactionFocus.kind === "door"
+                      ? "door-prompt"
+                      : "clue-prompt"
+                }
               >
                 <kbd>E</kbd>
                 <span>
                   {interactionFocus.kind === "hub"
                     ? interactionFocus.interactable.prompt
-                    : `Registrar pista: ${interactionFocus.clue.title}`}
+                    : interactionFocus.kind === "door"
+                      ? `Abrir puerta: ${interactionFocus.door.label}`
+                      : `Registrar pista: ${interactionFocus.clue.title}`}
                 </span>
               </div>
             )}
@@ -380,21 +410,21 @@ export default function App(): React.JSX.Element {
               <kbd>RUEDA</kbd>
               <span>Zoom</span>
             </div>
-            <div className={styles.followRow}>
-              <label htmlFor="camera-follow">Seguimiento</label>
-              <output htmlFor="camera-follow">{Math.round(cameraFollow * 100)}%</output>
+            <div className={styles.sensitivityRow}>
+              <label htmlFor="camera-sensitivity">Sensibilidad</label>
+              <output htmlFor="camera-sensitivity">{Math.round(cameraSensitivity * 100)}%</output>
             </div>
             <input
-              id="camera-follow"
-              className={styles.followSlider}
-              data-testid="camera-follow"
+              id="camera-sensitivity"
+              className={styles.sensitivitySlider}
+              data-testid="camera-sensitivity"
               type="range"
-              min={CAMERA_FOLLOW.min}
-              max={CAMERA_FOLLOW.max}
-              step={CAMERA_FOLLOW.step}
-              value={cameraFollow}
-              onChange={handleCameraFollowChange}
-              aria-label="Seguimiento de la cámara"
+              min={CAMERA_SENSITIVITY.min}
+              max={CAMERA_SENSITIVITY.max}
+              step={CAMERA_SENSITIVITY.step}
+              value={cameraSensitivity}
+              onChange={handleCameraSensitivityChange}
+              aria-label="Sensibilidad de la cámara"
             />
             <div className={styles.divider} />
             <p className={styles.panelLabel}>RENDIMIENTO</p>
@@ -409,7 +439,7 @@ export default function App(): React.JSX.Element {
           </aside>
 
           <footer className={styles.footer}>
-            <span>Salón principal · Mansión Blackwood</span>
+            <span>Sala de juegos · Mansión Blackwood</span>
             <span>
               {statusMessage ||
                 (phase === MATCH_PHASES.PLAYING
@@ -466,8 +496,8 @@ export default function App(): React.JSX.Element {
             )}
 
             <p className={styles.hint}>
-              {window.location.hostname}:2567 · WASD para mover · Mueve el ratón para mirar · Rueda
-              para zoom
+              {window.location.hostname}:2567 · WASD para mover · Ratón para mirar · Esc para
+              mostrar el cursor · Rueda para zoom
             </p>
           </div>
         </section>

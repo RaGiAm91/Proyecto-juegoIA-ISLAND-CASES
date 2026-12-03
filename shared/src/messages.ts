@@ -1,6 +1,7 @@
 import type { HubPanelPayload } from "./hub.js";
 import type {
   DebugSetPositionPayload,
+  DoorInteractPayload,
   HubInteractPayload,
   InspectPayload,
   PlayerInput,
@@ -12,6 +13,7 @@ export const CLIENT_MESSAGES = {
   LOBBY_READY: "lobby:ready",
   CLUE_INSPECT: "clue:inspect",
   HUB_INTERACT: "hub:interact",
+  DOOR_INTERACT: "door:interact",
   DEBUG_SET_POSITION: "debug:set-position",
 } as const;
 
@@ -22,6 +24,7 @@ export interface ClientMessagePayloads {
   [CLIENT_MESSAGES.LOBBY_READY]: ReadyPayload;
   [CLIENT_MESSAGES.CLUE_INSPECT]: InspectPayload;
   [CLIENT_MESSAGES.HUB_INTERACT]: HubInteractPayload;
+  [CLIENT_MESSAGES.DOOR_INTERACT]: DoorInteractPayload;
   [CLIENT_MESSAGES.DEBUG_SET_POSITION]: DebugSetPositionPayload;
 }
 

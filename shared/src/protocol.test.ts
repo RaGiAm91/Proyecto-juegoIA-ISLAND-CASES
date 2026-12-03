@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { MAX_PLAYER_NAME_LENGTH } from "./constants.js";
+import { MAX_PLAYER_NAME_LENGTH, ROOM_BOUNDS } from "./constants.js";
 import {
   debugSetPositionSchema,
+  doorInteractSchema,
   hubInteractSchema,
   joinOptionsSchema,
   playerNameSchema,
@@ -82,12 +83,22 @@ describe("hub interaction contract", () => {
   });
 });
 
+describe("door interaction contract", () => {
+  it("accepts a shared door id", () => {
+    expect(doorInteractSchema.safeParse({ doorId: "dining-door" }).success).toBe(true);
+  });
+
+  it("rejects empty door ids", () => {
+    expect(doorInteractSchema.safeParse({ doorId: "" }).success).toBe(false);
+  });
+});
+
 describe("debug position contract", () => {
   it("accepts a position inside room bounds", () => {
     expect(debugSetPositionSchema.safeParse({ x: -6, z: -2.2 }).success).toBe(true);
   });
 
   it("rejects positions outside room bounds", () => {
-    expect(debugSetPositionSchema.safeParse({ x: 20, z: 0 }).success).toBe(false);
+    expect(debugSetPositionSchema.safeParse({ x: ROOM_BOUNDS + 1, z: 0 }).success).toBe(false);
   });
 });
