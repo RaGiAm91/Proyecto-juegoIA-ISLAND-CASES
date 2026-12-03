@@ -4,7 +4,10 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 
+import { getMatchResult } from "./gameplay/matchResults.js";
 import { MatchRoom } from "./rooms/MatchRoom.js";
+
+const MATCH_ID_PATTERN = /^[\w-]{1,64}$/;
 
 export const server = defineServer({
   rooms: {
@@ -26,6 +29,18 @@ export const server = defineServer({
         service: "island-cases-server",
         protocol: PROTOCOL_VERSION,
       });
+    });
+
+    app.get("/api/matches/:id/result", (request, response) => {
+      const id = request.params.id;
+      const result = MATCH_ID_PATTERN.test(id) ? getMatchResult(id) : undefined;
+
+      if (!result) {
+        response.status(404).json({ error: "match_not_found" });
+        return;
+      }
+
+      response.json(result);
     });
   },
 });

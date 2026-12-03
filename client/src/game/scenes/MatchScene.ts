@@ -43,7 +43,10 @@ import { InteractionAudio } from "../audio/InteractionAudio";
 import { createCharacter, type CharacterView } from "../characters/CharacterView";
 import { InputController } from "../input/InputController";
 import type { NetworkClient } from "../net/NetworkClient";
+import { buildIsland } from "../world/buildIsland";
 import { buildTestRoom, type RoomDetailController } from "../world/buildTestRoom";
+import { loadProps } from "../world/loadProps";
+import { MANSION_PROPS } from "../world/props";
 
 export interface SceneStats {
   fps: number;
@@ -72,6 +75,7 @@ interface CharacterEntry {
 }
 
 interface DebugSnapshot {
+  propsLoaded: number;
   local: {
     x: number;
     y: number;
@@ -125,6 +129,7 @@ export class MatchScene {
   private readonly scene: Scene;
   private readonly camera: ArcRotateCamera;
   private readonly input = new InputController(() => this.sendCurrentInput());
+  private propsLoaded = 0;
   private readonly characters = new Map<string, CharacterEntry>();
   private readonly clueMarkers: Array<{
     id: string;
@@ -190,7 +195,7 @@ export class MatchScene {
     this.lastPointer = null;
   };
   private readonly canvasPointerDownHandler = (): void => {
-    if (this.pointerLocked || this.network.state?.phase !== MATCH_PHASES.PLAYING) {
+    if (this.pointerLocked) {
       return;
     }
 
@@ -236,6 +241,10 @@ export class MatchScene {
     this.scene = new Scene(this.engine);
     this.scene.skipPointerMovePicking = true;
     this.roomDetails = buildTestRoom(this.scene);
+    buildIsland(this.scene);
+    void loadProps(this.scene, MANSION_PROPS).then((count) => {
+      this.propsLoaded = count;
+    });
     this.occluders = this.scene.meshes.filter((mesh) => mesh.metadata?.occluder === true);
 
     const light = this.scene.lights.find((entry) => entry.name === "fireplace-light");
@@ -321,7 +330,7 @@ export class MatchScene {
   }
 
   private sendCurrentInput(): void {
-    if (this.disposed || this.network.state?.phase !== MATCH_PHASES.PLAYING) {
+    if (this.disposed || !this.network.state) {
       return;
     }
 
@@ -586,13 +595,6 @@ export class MatchScene {
       return;
     }
 
-    if (this.network.state?.phase !== MATCH_PHASES.PLAYING) {
-      this.input.consumeInteract();
-      this.onInteraction(null);
-      this.followCameraTarget(local.root.position.x, local.root.position.z, dt);
-      return;
-    }
-
     const openDoors = this.network.state?.openDoors ?? [];
     const axes = this.getWorldAxes();
 
@@ -627,13 +629,15 @@ export class MatchScene {
       document.exitPointerLock();
     }
 
+    const playing = this.network.state?.phase === MATCH_PHASES.PLAYING;
     const promptPosition = authoritative ?? local.root.position;
     const nearbyDoor = findNearbyClosedDoor(promptPosition.x, promptPosition.z, openDoors);
-    const nearbyHub = nearbyDoor
-      ? null
-      : findNearbyHubInteractable(promptPosition.x, promptPosition.z);
+    const nearbyHub =
+      nearbyDoor || !playing ? null : findNearbyHubInteractable(promptPosition.x, promptPosition.z);
     const nearbyClue =
-      nearbyDoor || nearbyHub ? null : findNearbyClue(promptPosition.x, promptPosition.z);
+      nearbyDoor || nearbyHub || !playing
+        ? null
+        : findNearbyClue(promptPosition.x, promptPosition.z);
     const focus: InteractionFocus | null = nearbyDoor
       ? { kind: "door", door: nearbyDoor }
       : nearbyHub
@@ -775,6 +779,7 @@ export class MatchScene {
     const authoritative = this.localSessionId ? state?.players.get(this.localSessionId) : undefined;
 
     return {
+      propsLoaded: this.propsLoaded,
       local: this.localView
         ? {
             x: this.localView.root.position.x,

@@ -6,8 +6,10 @@ import {
 } from "@island-cases/shared";
 import type {
   HubPanelPayload,
+  MatchFlowView,
   MatchStateView,
   PlayerInput,
+  PlayerStatus,
   PlayerView,
   TeamView,
 } from "@island-cases/shared";
@@ -16,11 +18,29 @@ import { Callbacks, Client, CloseCode, type Room } from "@colyseus/sdk";
 export type ConnectionStatus =
   "idle" | "connecting" | "connected" | "reconnecting" | "disconnected" | "error";
 
+export interface FlowSnapshot {
+  matchId: string;
+  phase: string;
+  secondsLeft: number;
+  round: number;
+  gameId: string;
+  voteOptions: string[];
+  voteCounts: number[];
+  scoreA: number;
+  scoreB: number;
+  winnerTeam: number;
+  winnerName: string;
+  aliveCount: number;
+  myStatus: PlayerStatus;
+  myTeam: number;
+}
+
 export interface NetworkEvents {
   onStatus: (status: ConnectionStatus, message?: string) => void;
   onPlayerAdd: (sessionId: string, player: PlayerView) => void;
   onPlayerRemove: (sessionId: string) => void;
   onPlayerCount: (count: number) => void;
+  onFlow?: (flow: FlowSnapshot) => void;
   onMatchState: (state: MatchStateView) => void;
   onHubPanel: (panel: HubPanelPayload) => void;
 }
@@ -63,19 +83,25 @@ function resolveServerUrl(): string {
 export class NetworkClient {
   private room: Room | null = null;
   private sequence = 0;
+  private lastFlowKey = "";
 
   get sessionId(): string | null {
     return this.room?.sessionId ?? null;
   }
 
-  get state(): MatchStateView | null {
-    const state = this.room?.state as Partial<MatchStateView> | undefined;
+  get state(): (MatchStateView & MatchFlowView) | null {
+    const state = this.room?.state as Partial<MatchStateView & MatchFlowView> | undefined;
 
     if (!state?.players || !state.teams || !state.eventLog) {
       return null;
     }
 
-    return state as MatchStateView;
+    return state as MatchStateView & MatchFlowView;
+  }
+
+  get resultUrl(): string | null {
+    const matchId = this.state?.matchId;
+    return matchId ? `${resolveServerUrl()}/api/matches/${matchId}/result` : null;
   }
 
   async connect(name: string, events: NetworkEvents): Promise<void> {
@@ -108,8 +134,9 @@ export class NetworkClient {
       });
 
       room.onStateChange((state) => {
-        const view = state as Partial<MatchStateView>;
+        const view = state as Partial<MatchStateView & MatchFlowView>;
         events.onPlayerCount(view.players?.size ?? 0);
+        this.emitFlow(events);
 
         if (
           view.players &&
@@ -142,6 +169,7 @@ export class NetworkClient {
 
       events.onStatus("connected");
       events.onPlayerCount(this.state?.players.size ?? 0);
+      this.emitFlow(events);
 
       if (this.state) {
         events.onMatchState(snapshotState(this.state));
@@ -163,10 +191,6 @@ export class NetworkClient {
     this.room.send(CLIENT_MESSAGES.PLAYER_INPUT, { ...input, seq: this.sequence });
   }
 
-  sendReady(ready: boolean): void {
-    this.room?.send(CLIENT_MESSAGES.LOBBY_READY, { ready });
-  }
-
   sendInspect(clueId: string): void {
     this.room?.send(CLIENT_MESSAGES.CLUE_INSPECT, { clueId });
   }
@@ -181,6 +205,58 @@ export class NetworkClient {
 
   sendDebugSetPosition(x: number, z: number): void {
     this.room?.send(CLIENT_MESSAGES.DEBUG_SET_POSITION, { x, z });
+  }
+
+  sendStart(): void {
+    this.room?.send("match:start");
+  }
+
+  sendVote(gameId: string): void {
+    this.room?.send("match:vote", { gameId });
+  }
+
+  sendPress(): void {
+    this.room?.send("match:press");
+  }
+
+  private emitFlow(events: NetworkEvents): void {
+    const state = this.state;
+
+    if (!state || !events.onFlow) {
+      return;
+    }
+
+    const me = this.sessionId ? state.players.get(this.sessionId) : undefined;
+    let aliveCount = 0;
+
+    for (const player of state.players.values()) {
+      if (player.flowStatus === "alive") {
+        aliveCount += 1;
+      }
+    }
+
+    const snapshot: FlowSnapshot = {
+      matchId: state.matchId ?? "",
+      phase: state.flowPhase ?? "LOBBY",
+      secondsLeft: state.flowSeconds ?? 0,
+      round: state.round ?? 0,
+      gameId: state.gameId ?? "",
+      voteOptions: Array.from(state.voteOptions ?? []),
+      voteCounts: Array.from(state.voteCounts ?? []),
+      scoreA: state.scoreA ?? 0,
+      scoreB: state.scoreB ?? 0,
+      winnerTeam: state.winnerTeam ?? -1,
+      winnerName: state.winnerName ?? "",
+      aliveCount,
+      myStatus: me?.flowStatus ?? "spectator",
+      myTeam: me?.flowTeam ?? -1,
+    };
+    const key = JSON.stringify(snapshot);
+
+    if (key !== this.lastFlowKey) {
+      this.lastFlowKey = key;
+      events.onFlow(snapshot);
+    }
   }
 
   leave(): void {

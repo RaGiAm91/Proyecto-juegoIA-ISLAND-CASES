@@ -51,13 +51,8 @@ async function join(page: Page, name: string): Promise<void> {
   await expect(page.getByText("EN LÍNEA", { exact: true })).toBeVisible();
 }
 
-async function readyUp(page: Page): Promise<void> {
-  const btn = page.getByTestId("ready-button");
-  await btn.click();
-  await expect(async () => {
-    if ((await btn.count()) === 0) return; // el lobby se desmontó o cambió de pantalla
-    await expect(btn).toHaveAttribute("aria-pressed", "true", { timeout: 500 });
-  }).toPass({ timeout: 30_000 });
+async function enterStartRoom(page: Page, target: { x: number; z: number }): Promise<void> {
+  await setPlayerPosition(page, target);
 }
 
 function distanceTo(point: { x: number; z: number }, target: { x: number; z: number }): number {
@@ -117,8 +112,12 @@ test("dos investigadores forman pareja, registran una pista, mueren y espectan",
   await expect(pageA.getByTestId("lobby")).toContainText("Borges");
   await expect(pageA.getByTestId("lobby")).toContainText("EQUIPO 01");
 
-  await readyUp(pageA);
-  await readyUp(pageB);
+  const spawnA = (await readSnapshot(pageA)).authoritative;
+  expect(spawnA?.z).toBeLessThan(-12);
+
+  await enterStartRoom(pageA, { x: 0, z: 5 });
+  await expect(pageA.getByTestId("lobby")).toHaveAttribute("data-phase", "WAITING");
+  await enterStartRoom(pageB, { x: 1, z: 5 });
 
   await expect
     .poll(async () => pageA.getByTestId("match-phase").getAttribute("data-phase"), {
@@ -130,6 +129,7 @@ test("dos investigadores forman pareja, registran una pista, mueren y espectan",
   await expect(pageB.getByTestId("lobby")).toHaveCount(0);
   await expect(pageA.getByTestId("dossier")).toHaveAttribute("data-clues", "0");
 
+  await pageA.locator("canvas").click();
   await expect
     .poll(async () => (await readSnapshot(pageA)).pointerLocked, { timeout: 20_000 })
     .toBe(true);
@@ -251,6 +251,9 @@ test("dos investigadores forman pareja, registran una pista, mueren y espectan",
   await expect
     .poll(async () => (await readSnapshot(pageA)).local?.alive, { timeout: 30_000 })
     .toBe(false);
+  await expect
+    .poll(async () => (await readSnapshot(pageA)).local?.y ?? 0, { timeout: 20_000 })
+    .toBeCloseTo(0.34, 2);
 
   const deadSnapshot = await readSnapshot(pageA);
   const teammateId = deadSnapshot.remote[0]?.sessionId;

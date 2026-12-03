@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { MatchVote } from "./flow.js";
 import { MAX_PLAYER_NAME_LENGTH, MIN_PLAYER_NAME_LENGTH, ROOM_BOUNDS } from "./constants.js";
 import type {
   DebugSetPositionPayload,
@@ -49,3 +50,9 @@ export const debugSetPositionSchema: z.ZodType<DebugSetPositionPayload> = z.obje
   x: z.number().finite().min(-ROOM_BOUNDS).max(ROOM_BOUNDS),
   z: z.number().finite().min(-ROOM_BOUNDS).max(ROOM_BOUNDS),
 });
+
+export const matchVoteSchema: z.ZodType<MatchVote> = z.object({
+  gameId: z.string().min(1).max(32),
+});
+
+export const emptyPayloadSchema = z.union([z.undefined(), z.null(), z.object({}).strict()]);

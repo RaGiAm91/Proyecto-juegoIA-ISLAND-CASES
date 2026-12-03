@@ -1,4 +1,5 @@
 import type { MATCH_PHASES } from "./constants.js";
+import type { PlayerStatus } from "./flow.js";
 
 export type MatchPhase = (typeof MATCH_PHASES)[keyof typeof MATCH_PHASES];
 
@@ -50,6 +51,8 @@ export interface PlayerView {
   spectating: boolean;
   spectatorTarget: string;
   deathCause: string;
+  flowStatus: PlayerStatus;
+  flowTeam: number;
 }
 
 export interface TeamView {

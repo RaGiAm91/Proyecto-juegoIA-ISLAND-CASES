@@ -7,3 +7,4 @@ test-results
 #opcional
 skills-lock.json
 package-lock.json
+client/public/models
