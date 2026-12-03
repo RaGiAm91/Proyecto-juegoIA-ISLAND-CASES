@@ -14,13 +14,14 @@ import {
 } from "@island-cases/shared";
 
 import styles from "./App.module.css";
-import { NetworkClient, type ConnectionStatus } from "./game/net/NetworkClient";
+import { NetworkClient, type ConnectionStatus, type FlowSnapshot } from "./game/net/NetworkClient";
 import {
   CAMERA_SENSITIVITY,
   MatchScene,
   type InteractionFocus,
   type SceneStats,
 } from "./game/scenes/MatchScene";
+import { MatchOverlay } from "./game/ui/MatchOverlay";
 
 const STATUS_LABELS: Record<ConnectionStatus, string> = {
   idle: "EN ESPERA",
@@ -48,6 +49,24 @@ export default function App(): React.JSX.Element {
   const [deathNoticeVisible, setDeathNoticeVisible] = useState(false);
   const [cameraSensitivity, setCameraSensitivity] = useState<number>(CAMERA_SENSITIVITY.default);
   const [stats, setStats] = useState<SceneStats>({ fps: 0, players: 0 });
+  const [flow, setFlow] = useState<FlowSnapshot | null>(null);
+  const [myVote, setMyVote] = useState<{ round: number; gameId: string } | null>(null);
+
+  const handleStart = useCallback((): void => {
+    networkRef.current?.sendStart();
+  }, []);
+
+  const handleVote = useCallback(
+    (gameId: string): void => {
+      networkRef.current?.sendVote(gameId);
+      setMyVote({ round: flow?.round ?? 0, gameId });
+    },
+    [flow?.round],
+  );
+
+  const handlePress = useCallback((): void => {
+    networkRef.current?.sendPress();
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -106,6 +125,7 @@ export default function App(): React.JSX.Element {
           scene.removePlayer(sessionId);
         },
         onPlayerCount: setPlayerCount,
+        onFlow: setFlow,
         onMatchState: setMatchState,
         onHubPanel: (panel) => {
           setHubPanel(panel);
@@ -150,12 +170,13 @@ export default function App(): React.JSX.Element {
     setInteractionFocus(null);
     setHubPanel(null);
     setStats({ fps: 0, players: 0 });
+    setFlow(null);
+    setMyVote(null);
   }, []);
 
   const phase = matchState?.phase ?? MATCH_PHASES.WAITING;
   const countdown = matchState?.countdown ?? 0;
   const localPlayer = matchState?.players.get(networkRef.current?.sessionId ?? "");
-  const localReady = localPlayer?.ready ?? false;
   const teams = Array.from({ length: MAX_TEAMS }, (_, index) => ({
     index,
     members: [...(matchState?.players.values() ?? [])].filter((player) => player.team === index),
@@ -211,7 +232,7 @@ export default function App(): React.JSX.Element {
               <p className={styles.lobbyPhase}>
                 {phase === MATCH_PHASES.COUNTDOWN
                   ? `SALIDA EN ${Math.ceil(countdown)}`
-                  : "ESPERANDO PAREJAS COMPLETAS"}
+                  : "ENTRA EN EL SALÓN PRINCIPAL PARA EMPEZAR"}
               </p>
               <div className={styles.teams}>
                 {teams.map((team) => (
@@ -225,25 +246,10 @@ export default function App(): React.JSX.Element {
                   </div>
                 ))}
               </div>
-              <button
-                type="button"
-                className={styles.readyButton}
-                data-testid="ready-button"
-                aria-pressed={localReady}
-                onClick={() => {
-                  if (localReady) {
-                    if (document.pointerLockElement === canvasRef.current) {
-                      document.exitPointerLock();
-                    }
-                  } else {
-                    Promise.resolve(canvasRef.current?.requestPointerLock()).catch(() => undefined);
-                  }
-
-                  networkRef.current?.sendReady(!localReady);
-                }}
-              >
-                {localReady ? "Cancelar listo" : "Listo"}
-              </button>
+              <p className={styles.hint}>
+                Cruza la puerta de la mansión. La partida empieza cuando todas las parejas estén
+                dentro del salón.
+              </p>
             </section>
           )}
 
@@ -437,6 +443,18 @@ export default function App(): React.JSX.Element {
               <strong>{stats.players}</strong>
             </div>
           </aside>
+
+          {flow && flow.phase !== "LOBBY" && (
+            <MatchOverlay
+              flow={flow}
+              playerCount={playerCount}
+              resultUrl={networkRef.current?.resultUrl ?? null}
+              myVote={myVote?.round === flow.round ? myVote.gameId : null}
+              onStart={handleStart}
+              onVote={handleVote}
+              onPress={handlePress}
+            />
+          )}
 
           <footer className={styles.footer}>
             <span>Sala de juegos · Mansión Blackwood</span>

@@ -17,6 +17,8 @@ function player(overrides: Partial<PlayerView> = {}): PlayerView {
     spectating: false,
     spectatorTarget: "",
     deathCause: "",
+    flowStatus: "alive",
+    flowTeam: -1,
     ...overrides,
   };
 }

@@ -1,0 +1,171 @@
+.layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding-top: 96px;
+  pointer-events: none;
+  font-family: inherit;
+}
+
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 20px;
+  border: 1px solid #e0b85a;
+  border-radius: 6px;
+  background: rgba(8, 8, 10, 0.92);
+  color: #fff8ec;
+  font-size: 1rem;
+  letter-spacing: 0.06em;
+}
+
+.phase {
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #ffd27a;
+}
+
+.meta {
+  color: #e8dcc8;
+}
+
+.timer {
+  min-width: 3ch;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+
+.teamA,
+.teamB {
+  padding: 2px 10px;
+  border-radius: 4px;
+  font-weight: 700;
+  color: #0b0b0d;
+}
+
+.teamA {
+  background: #8fd3ff;
+}
+
+.teamB {
+  background: #ffb38a;
+}
+
+.spectator {
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 4px;
+  background: #fff8ec;
+  color: #0b0b0d;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.card,
+.winner {
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 20px 24px;
+  border: 1px solid #5c5040;
+  border-radius: 8px;
+  background: rgba(8, 8, 10, 0.94);
+  color: #fff8ec;
+  text-align: center;
+  pointer-events: auto;
+}
+
+.card p {
+  margin: 0 0 12px;
+  line-height: 1.5;
+}
+
+.big {
+  font-size: 2.4rem;
+  font-weight: 800;
+}
+
+.options {
+  display: grid;
+  gap: 10px;
+}
+
+.option,
+.primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 2px solid #e0b85a;
+  border-radius: 6px;
+  background: #1a1712;
+  color: #fff8ec;
+  font: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.option span {
+  flex: 1;
+  text-align: left;
+}
+
+.option[aria-pressed="true"],
+.primary {
+  background: #ffd27a;
+  color: #0b0b0d;
+  font-weight: 700;
+}
+
+.option:disabled,
+.primary:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.option:focus-visible,
+.primary:focus-visible,
+.link:focus-visible {
+  outline: 3px solid #8fd3ff;
+  outline-offset: 3px;
+}
+
+.option kbd,
+.primary kbd {
+  padding: 2px 8px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-family: inherit;
+}
+
+.scores {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 14px;
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.winner {
+  margin-top: 8vh;
+  padding: 36px 48px;
+  border-color: #e0b85a;
+}
+
+.winnerName {
+  margin: 12px 0 20px;
+  font-size: clamp(2rem, 6vw, 3.6rem);
+  color: #ffd27a;
+}
+
+.link {
+  color: #8fd3ff;
+  font-weight: 700;
+}

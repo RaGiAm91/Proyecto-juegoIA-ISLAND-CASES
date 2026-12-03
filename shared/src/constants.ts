@@ -11,6 +11,8 @@ export const INPUT_SEND_RATE = 30;
 
 export const PLAYER_SPEED = 4;
 export const ROOM_BOUNDS = 39;
+export const ISLAND_RADIUS = 38;
+export const WAREHOUSE_SHORE = { x: 31, z: -19, radius: 9 } as const;
 export const PLAYER_HEIGHT = 1.8;
 export const PLAYER_RADIUS = 0.35;
 export const INTERACTION_RADIUS = 1.6;
