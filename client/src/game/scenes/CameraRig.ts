@@ -36,7 +36,7 @@ export class CameraRig {
   private shakeTime = 0;
   private lastPointer: { x: number; y: number } | null = null;
   private readonly offset = new Vector2(0, 0);
-  private desiredRadius = 7;
+  private desiredRadius = 6.3;
   private limitRadius = OUTDOOR_RADIUS;
   private bounds: CameraBounds | null = null;
   private radiusOverride: number | null = null;
@@ -84,7 +84,7 @@ export class CameraRig {
       "third-person-camera",
       -Math.PI / 2,
       DEFAULT_BETA,
-      7,
+      6.3,
       new Vector3(-7, TARGET_HEIGHT, -24),
       scene,
     );
