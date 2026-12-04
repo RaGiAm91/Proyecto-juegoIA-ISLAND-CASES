@@ -1143,13 +1143,35 @@ export class MatchScene {
     }
 
     const camera = this.rig.camera;
-    const ray = Ray.CreateNewFromTo(camera.position, camera.target);
-    const targetDistance = Vector3.Distance(camera.position, camera.target);
+    const from = camera.position;
+    const to = camera.target;
+    const ray = Ray.CreateNewFromTo(from, to);
+    const targetDistance = Vector3.Distance(from, to);
     const step = dt / OCCLUSION_FADE_SECONDS;
+    const dirX = to.x - from.x;
+    const dirY = to.y - from.y;
+    const dirZ = to.z - from.z;
+    const lengthSq = dirX * dirX + dirY * dirY + dirZ * dirZ || 1;
 
     for (const mesh of this.occluders) {
       if (!mesh.isEnabled()) {
         continue;
+      }
+
+      if (mesh.visibility >= 1) {
+        const sphere = mesh.getBoundingInfo().boundingSphere;
+        const px = sphere.centerWorld.x - from.x;
+        const py = sphere.centerWorld.y - from.y;
+        const pz = sphere.centerWorld.z - from.z;
+        const along = Math.min(1, Math.max(0, (px * dirX + py * dirY + pz * dirZ) / lengthSq));
+        const gapX = px - dirX * along;
+        const gapY = py - dirY * along;
+        const gapZ = pz - dirZ * along;
+        const radius = sphere.radiusWorld + OCCLUSION_CLEARANCE;
+
+        if (gapX * gapX + gapY * gapY + gapZ * gapZ > radius * radius) {
+          continue;
+        }
       }
 
       const hit = ray.intersectsMesh(mesh, false);
