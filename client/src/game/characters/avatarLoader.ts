@@ -12,6 +12,7 @@ import { type Bones, createMaskedKit } from "./maskedKit";
 const MODEL_URL = `${import.meta.env.BASE_URL}models/characters/masked-uniform.glb`;
 const WALK_SPEED = 1.6;
 const RUN_SPEED = 4.5;
+const FOOT_CLEARANCE = 0.025;
 
 type Clip = "idle" | "walk" | "run" | "death";
 
@@ -79,11 +80,13 @@ export async function loadAvatarFactory(scene: Scene): Promise<AvatarFactory | n
     const probe = container.instantiateModelsToScene((name) => `avatar-probe-${name}`, false);
     const probeRoot = probe.rootNodes[0];
     let scale = 1;
+    let lift = 0;
 
     if (probeRoot instanceof TransformNode) {
       const { min, max } = probeRoot.getHierarchyBoundingVectors(true);
       const height = max.y - min.y;
       scale = height > 0.01 ? PLAYER_HEIGHT / height : 1;
+      lift = (FOOT_CLEARANCE - min.y) * scale;
     }
 
     probe.dispose();
@@ -96,6 +99,7 @@ export async function loadAvatarFactory(scene: Scene): Promise<AvatarFactory | n
       const holder = new TransformNode(`avatar-${id}`, scene);
       holder.parent = parent;
       holder.scaling.setAll(scale);
+      holder.position.y = lift;
 
       for (const node of entries.rootNodes) {
         node.parent = holder;
@@ -129,14 +133,12 @@ export async function loadAvatarFactory(scene: Scene): Promise<AvatarFactory | n
       }
 
       const weights: Record<Clip, number> = { idle: 1, walk: 0, run: 0, death: 0 };
-      const variation = 0.92 + Math.random() * 0.16;
 
       for (const clip of ["idle", "walk", "run"] as const) {
         const group = clips.get(clip);
 
         if (group) {
-          group.start(true, variation);
-          group.goToFrame(group.from + (group.to - group.from) * Math.random());
+          group.start(true, 1);
           group.setWeightForAllAnimatables(weights[clip]);
         }
       }
@@ -174,13 +176,13 @@ export async function loadAvatarFactory(scene: Scene): Promise<AvatarFactory | n
           const walk = clips.get("walk");
 
           if (walk) {
-            walk.speedRatio = Math.max(0.7, Math.min(1.6, speed / WALK_SPEED)) * variation;
+            walk.speedRatio = Math.max(0.7, Math.min(1.6, speed / WALK_SPEED));
           }
 
           const run = clips.get("run");
 
           if (run) {
-            run.speedRatio = Math.max(0.8, Math.min(1.3, speed / RUN_SPEED)) * variation;
+            run.speedRatio = Math.max(0.8, Math.min(1.3, speed / RUN_SPEED));
           }
         },
         setColor(next) {

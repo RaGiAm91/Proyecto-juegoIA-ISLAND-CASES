@@ -327,10 +327,10 @@ export function buildExterior(scene: Scene): Exterior {
   boxAt(
     "facade-landing",
     stone,
-    new Vector3(doorX, 0.08, doorZ - 1.6),
-    new Vector3(8.8, 0.16, 3.2),
+    new Vector3(doorX, 0.015, doorZ - 1.6),
+    new Vector3(8.8, 0.03, 3.2),
   );
-  boxAt("facade-step", stone, new Vector3(doorX, 0.04, doorZ - 3.55), new Vector3(9.6, 0.08, 0.7));
+  boxAt("facade-step", stone, new Vector3(doorX, 0.01, doorZ - 3.55), new Vector3(9.6, 0.02, 0.7));
 
   for (const side of [-1, 1]) {
     for (const depth of [0, 1]) {
