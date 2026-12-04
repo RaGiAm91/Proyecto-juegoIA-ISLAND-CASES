@@ -7,11 +7,10 @@ import type { Scene } from "@babylonjs/core/scene";
 import { PLAYER_HEIGHT } from "@island-cases/shared";
 
 import type { AvatarFactory, AvatarInstance } from "./AvatarLibrary";
+import { cycleRate, locomotionWeights, playbackVariation } from "./locomotion";
 import { type Bones, createMaskedKit } from "./maskedKit";
 
 const MODEL_URL = `${import.meta.env.BASE_URL}models/characters/masked-uniform.glb`;
-const WALK_SPEED = 0.95;
-const RUN_SPEED = 3;
 
 type Clip = "idle" | "walk" | "run" | "death";
 
@@ -64,6 +63,11 @@ function clipName(group: AnimationGroup): string {
   const name = group.name;
   const bar = name.lastIndexOf("|");
   return (bar >= 0 ? name.slice(bar + 1) : name).replace(/^avatar-\d+-/, "");
+}
+
+function clipLength(group: AnimationGroup | undefined): number {
+  const fps = group?.targetedAnimations[0]?.animation.framePerSecond ?? 60;
+  return group ? Math.max(0.1, (group.to - group.from) / fps) : 1;
 }
 
 export async function loadAvatarFactory(scene: Scene): Promise<AvatarFactory | null> {
@@ -129,16 +133,26 @@ export async function loadAvatarFactory(scene: Scene): Promise<AvatarFactory | n
       }
 
       const weights: Record<Clip, number> = { idle: 1, walk: 0, run: 0, death: 0 };
+      const variation = playbackVariation();
+      const stride = Math.random();
+      const offsets: Record<"idle" | "walk" | "run", number> = {
+        idle: Math.random(),
+        walk: stride,
+        run: stride,
+      };
 
       for (const clip of ["idle", "walk", "run"] as const) {
         const group = clips.get(clip);
 
         if (group) {
-          group.start(true, 1);
+          group.start(true, variation);
+          group.goToFrame(group.from + (group.to - group.from) * offsets[clip]);
           group.setWeightForAllAnimatables(weights[clip]);
         }
       }
 
+      const walkLength = clipLength(clips.get("walk"));
+      const runLength = clipLength(clips.get("run"));
       let wasDown = false;
 
       return {
@@ -155,13 +169,10 @@ export async function loadAvatarFactory(scene: Scene): Promise<AvatarFactory | n
             }
           }
 
+          const locomotion = locomotionWeights(speed, airborne);
           const targets: Record<Clip, number> = down
             ? { idle: 0, walk: 0, run: 0, death: 1 }
-            : speed < 0.25 && !airborne
-              ? { idle: 1, walk: 0, run: 0, death: 0 }
-              : speed < WALK_SPEED + 1.25 && !airborne
-                ? { idle: 0, walk: 1, run: 0, death: 0 }
-                : { idle: 0, walk: 0, run: 1, death: 0 };
+            : { ...locomotion, death: 0 };
           const blend = down ? 1 : Math.min(1, dt * 10);
 
           for (const clip of Object.keys(weights) as Clip[]) {
@@ -169,16 +180,17 @@ export async function loadAvatarFactory(scene: Scene): Promise<AvatarFactory | n
             clips.get(clip)?.setWeightForAllAnimatables(weights[clip]);
           }
 
+          const rate = cycleRate(speed, airborne, walkLength, runLength) * variation;
           const walk = clips.get("walk");
 
           if (walk) {
-            walk.speedRatio = Math.max(0.6, Math.min(2.4, speed / WALK_SPEED));
+            walk.speedRatio = Math.max(0.5, Math.min(2.6, rate * walkLength));
           }
 
           const run = clips.get("run");
 
           if (run) {
-            run.speedRatio = Math.max(0.7, Math.min(1.6, speed / RUN_SPEED));
+            run.speedRatio = Math.max(0.5, Math.min(1.8, rate * runLength));
           }
         },
         setColor(next) {
