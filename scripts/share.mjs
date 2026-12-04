@@ -120,10 +120,14 @@ while (!(await healthy())) {
 }
 
 console.log("Starting a Cloudflare Quick Tunnel (no account, nothing saved)...");
-const tunnel = spawn("cloudflared", ["tunnel", "--no-autoupdate", "--url", LOCAL_URL], {
-  stdio: ["ignore", "pipe", "pipe"],
-  shell: isWindows,
-});
+const tunnel = spawn(
+  "cloudflared",
+  ["tunnel", "--no-autoupdate", "--protocol", "http2", "--url", LOCAL_URL],
+  {
+    stdio: ["ignore", "pipe", "pipe"],
+    shell: isWindows,
+  },
+);
 children.push(tunnel);
 tunnel.on("exit", (code) => {
   console.error(`cloudflared stopped (code ${code}).`);
@@ -133,21 +137,29 @@ tunnel.on("exit", (code) => {
 let announced = false;
 const timeout = setTimeout(() => {
   if (!announced) {
-    console.error("No trycloudflare.com link after 60 s. Check your internet connection.");
+    console.error("The tunnel did not connect within 60 s. Check your internet, VPN or firewall.");
     stopAll(1);
   }
 }, 60_000);
 
+let link = "";
+let connected = false;
+
 function scan(chunk) {
-  const match = TUNNEL_PATTERN.exec(chunk.toString());
-  if (!match || announced) return;
+  const text = chunk.toString();
+  link ||= TUNNEL_PATTERN.exec(text)?.[0] ?? "";
+  connected ||= text.includes("Registered tunnel connection");
+  for (const line of text.split("\n")) {
+    if (!announced && line.includes(" ERR ")) console.error(line);
+  }
+  if (!link || !connected || announced) return;
   announced = true;
   clearTimeout(timeout);
   console.log(
     `\n${box([
       "ISLAND CASES IS ONLINE",
       "",
-      `Share this link:  ${match[0]}`,
+      `Share this link:  ${link}`,
       "",
       `Local:            ${LOCAL_URL}`,
       "Stop:             Ctrl+C in this terminal",
