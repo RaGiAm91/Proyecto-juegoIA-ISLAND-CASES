@@ -10,8 +10,8 @@ import type { AvatarFactory, AvatarInstance } from "./AvatarLibrary";
 import { type Bones, createMaskedKit } from "./maskedKit";
 
 const MODEL_URL = `${import.meta.env.BASE_URL}models/characters/masked-uniform.glb`;
-const WALK_SPEED = 1.6;
-const RUN_SPEED = 4.5;
+const WALK_SPEED = 0.95;
+const RUN_SPEED = 3;
 
 type Clip = "idle" | "walk" | "run" | "death";
 
@@ -159,7 +159,7 @@ export async function loadAvatarFactory(scene: Scene): Promise<AvatarFactory | n
             ? { idle: 0, walk: 0, run: 0, death: 1 }
             : speed < 0.25 && !airborne
               ? { idle: 1, walk: 0, run: 0, death: 0 }
-              : speed < WALK_SPEED + 1.2 && !airborne
+              : speed < WALK_SPEED + 1.25 && !airborne
                 ? { idle: 0, walk: 1, run: 0, death: 0 }
                 : { idle: 0, walk: 0, run: 1, death: 0 };
           const blend = down ? 1 : Math.min(1, dt * 10);
@@ -172,13 +172,13 @@ export async function loadAvatarFactory(scene: Scene): Promise<AvatarFactory | n
           const walk = clips.get("walk");
 
           if (walk) {
-            walk.speedRatio = Math.max(0.7, Math.min(1.6, speed / WALK_SPEED));
+            walk.speedRatio = Math.max(0.6, Math.min(2.4, speed / WALK_SPEED));
           }
 
           const run = clips.get("run");
 
           if (run) {
-            run.speedRatio = Math.max(0.8, Math.min(1.3, speed / RUN_SPEED));
+            run.speedRatio = Math.max(0.7, Math.min(1.6, speed / RUN_SPEED));
           }
         },
         setColor(next) {
