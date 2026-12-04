@@ -77,6 +77,22 @@ describe("MatchDirector lobby", () => {
     expect(director.hostId).toBe("a");
   });
 
+  it("hands the host role to a connected player when the host drops", () => {
+    const director = createDirector(11);
+    director.addHuman("a", "Ana");
+    director.addHuman("b", "Beto");
+
+    director.setConnected("a", false);
+    expect(director.hostId).toBe("b");
+
+    director.setConnected("a", true);
+    expect(director.hostId).toBe("b");
+
+    director.setConnected("a", false);
+    director.setReady("b", true);
+    expect(director.requestStart("b")).toBe(true);
+  });
+
   it("only lets the host start once every human is ready", () => {
     const director = createDirector(2);
     director.addHuman("a", "Ana");

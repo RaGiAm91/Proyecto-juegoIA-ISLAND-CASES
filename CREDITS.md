@@ -17,6 +17,25 @@ We credit the authors anyway. Files live in `client/public/models/<id>/` as glTF
 | Magnifying Glass 01   | Nazar Borodavka       | https://polyhaven.com/a/magnifying_glass_01  |
 | Boulder 01            | Rico Cilliers         | https://polyhaven.com/a/boulder_01           |
 
+### Characters
+
+| Model        | Author     | Licence | Source                          |
+| ------------ | ---------- | ------- | ------------------------------- |
+| Business Man | Quaternius | CC0 1.0 | https://poly.pizza/m/JFrLIKqvCH |
+
+Every player and bot uses this rigged model (`client/public/models/characters/business-man.glb`) with its
+Idle, Walk, Run and Death clips; the suit and tie are tinted with the team colour at runtime.
+
+### Island
+
+**Nature Kit 2.1** by [Kenney](https://kenney.nl/assets/nature-kit), CC0 1.0: trees, rocks, grass, flowers,
+bushes, stumps, logs, canoes, planks and fences in `client/public/models/nature-kit/` (licence file included).
+
+### Procedural
+
+The mansion facade, roofs, chimneys, portico, sign, sky dome, moon, the six arenas and the host NPC are built in
+code (`client/src/game/world/`, `client/src/game/arenas/`). No files, no licence.
+
 ## Textures
 
 Poly Haven, CC0, 1K diffuse maps in `client/public/textures/`:

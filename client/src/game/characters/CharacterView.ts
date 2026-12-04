@@ -270,8 +270,12 @@ export function createCharacter(scene: Scene, options: CharacterOptions): Charac
 
   const apply = (): void => {
     const lying = current.downed || !current.alive;
-    body.rotation.z = lying ? -Math.PI / 2 : 0;
-    body.position.y = lying ? 0.3 : 0;
+
+    if (!avatar) {
+      body.rotation.z = lying ? -Math.PI / 2 : 0;
+      body.position.y = lying ? 0.3 : 0;
+    }
+
     ring.setEnabled(visible && current.alive);
     shadow.setEnabled(visible && current.alive);
     card.setEnabled(visible && current.carrying && current.alive);

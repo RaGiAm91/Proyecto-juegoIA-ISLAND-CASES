@@ -223,6 +223,8 @@ export class MatchDirector {
         player.input = { ...NEUTRAL_INPUT };
       }
     }
+
+    this.ensureHost();
   }
 
   setAutopilot(id: string, enabled: boolean): void {
@@ -493,13 +495,16 @@ export class MatchDirector {
   }
 
   private ensureHost(): void {
-    if (this.hostId && this.contestants.get(this.hostId)?.bot === false) {
+    const current = this.contestants.get(this.hostId);
+
+    if (current && !current.bot && current.connected) {
       return;
     }
 
-    const next = [...this.contestants.values()]
+    const humans = [...this.contestants.values()]
       .filter((player) => !player.bot)
-      .sort((a, b) => a.joinOrder - b.joinOrder)[0];
+      .sort((a, b) => a.joinOrder - b.joinOrder);
+    const next = humans.find((player) => player.connected) ?? humans[0];
 
     this.hostId = next?.id ?? "";
   }

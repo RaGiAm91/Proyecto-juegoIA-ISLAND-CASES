@@ -68,12 +68,23 @@ existing UI, tests and docs are Spanish). These notes are in English.
   explore first, 12–16 min. Inside the 20/25-minute budget.
 - **Camera bounds**: the camera never leaves the room you are in (arena shell or mansion room). The briefing
   uses a short cinematic camera on the host instead of the player.
-- **Name tags** only for players within 12 m and never during crowded phases (briefing, vote); your partner's
+- **Name tags** only for players within 8 m and never during crowded phases (briefing, vote); your partner's
   tag is always visible and marked "TU PAREJA".
 - **One font family**: Josefin Sans (OFL), self-hosted in `client/public/fonts/`.
 - **Dev flags** (server env, ignored in production): `SPAWN_IN_MANSION=1` starts lobby players in the
   entrance hall; `FORCE_GAME=red-light,throne` forces the room order; `MATCH_TIME_SCALE=0.3` shortens all
   timers (used by the E2E test).
+- **Characters**: Quaternius "Business Man" (CC0, 6.6 k triangles, rigged). One AssetContainer, one instance per
+  player; only Idle/Walk/Run/Death are kept and blended by speed. Suit and tie are tinted per team through a
+  material cache (one material per team colour, not per player). 16 avatars hold 60 fps. If the GLB fails to
+  load, the procedural top-hat body is used.
+- **Mansion exterior** is procedural (`buildExterior.ts`): stone plinth, plaster skin, gold belt course, lit
+  windows (1 in 5 upper windows dark), hip slate roofs, smoking chimneys and a columned portico with a lit
+  "BLACKWOOD" sign, lanterns and a warm wash light, so the entrance is obvious from the spawn. Exterior lights
+  and smoke switch off when you are not on the island.
+- **Sky**: procedural dome (gradient, 1,400 seeded stars) and a billboard moon, unaffected by fog.
+- **Host** stays procedural on purpose (masked game-show host). The host role in the lobby moves to a connected
+  player when the host drops (it used to stay with the disconnected seat and block the start).
 - Phases 2 and 3 were committed together: the round director, the bots and the six games share one simulation
   core and do not compile apart.
 
@@ -104,3 +115,11 @@ existing UI, tests and docs are Spanish). These notes are in English.
   vote with live tallies and random tiebreak; room intro; six games with bot AI; round results; deaths with
   spectator camera (follow / free); finale with ranking, highlights and replay. Headless tests play full matches
   and every room with 20 players; the E2E test plays a 2-human match end to end in Chromium.
+- **Phase 4** — done. Mansion facade and entrance, night sky and moon, animated CC0 characters tinted per team,
+  path lanterns moved off the entrance path.
+
+### Missing / fallbacks
+
+- The mansion facade is procedural instead of a downloaded model: it has to match the existing walls, rooms
+  and server collision exactly, which a stock model would not.
+- The host NPC has no rigged model (procedural by design).

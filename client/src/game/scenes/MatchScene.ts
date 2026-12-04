@@ -63,7 +63,9 @@ import { Effects } from "../fx/Effects";
 import { InputController } from "../input/InputController";
 import type { NetworkClient } from "../net/NetworkClient";
 import { useGame } from "../store";
+import { buildExterior, type Exterior } from "../world/buildExterior";
 import { buildIsland } from "../world/buildIsland";
+import { buildSky } from "../world/buildSky";
 import { buildTestRoom, type RoomDetailController } from "../world/buildTestRoom";
 import { createHostNpc, type HostNpc } from "../world/HostNpc";
 import { loadProps } from "../world/loadProps";
@@ -94,7 +96,7 @@ const MOVING_PHASES: ReadonlySet<MatchPhase> = new Set([
   MATCH_PHASES.ROOM_PLAY,
   MATCH_PHASES.FINAL,
 ]);
-const LABEL_RANGE = 12;
+const LABEL_RANGE = 8;
 const CROWDED_PHASES: ReadonlySet<MatchPhase> = new Set([
   MATCH_PHASES.BRIEFING,
   MATCH_PHASES.VOTE,
@@ -158,6 +160,7 @@ export class MatchScene {
   private readonly moon: DirectionalLight | null;
   private readonly roomDetails: RoomDetailController;
   private readonly occluders: AbstractMesh[];
+  private readonly exterior: Exterior;
   private readonly characters = new Map<string, CharacterEntry>();
   private readonly clueMarkers: Array<{ id: string; zoneId: string | null; mesh: Mesh }> = [];
   private readonly hubMarkers: Array<{ id: string; zoneId: string | null; mesh: Mesh }> = [];
@@ -219,6 +222,9 @@ export class MatchScene {
     this.scene.skipPointerMovePicking = true;
     this.roomDetails = buildTestRoom(this.scene);
     buildIsland(this.scene);
+    buildSky(this.scene);
+    this.exterior = buildExterior(this.scene);
+    this.roomDetails.trackMeshes("island", this.exterior.meshes);
     void loadProps(this.scene, MANSION_PROPS).then((count) => {
       this.propsLoaded = count;
     });
@@ -560,6 +566,7 @@ export class MatchScene {
     this.effects.dispose();
     this.arenas.dispose();
     this.host.dispose();
+    this.exterior.dispose();
     this.roomDetails.dispose();
     this.scene.dispose();
     this.engine.dispose();
@@ -651,6 +658,8 @@ export class MatchScene {
           : null,
     );
     this.roomDetails.update(zoneId);
+    this.exterior.setActive(zoneId === "island");
+    this.exterior.update(realDt);
     this.ambientAudio.setZone(
       this.viewedArena ? `arena:${this.viewedArena}` : zoneId,
       state?.phase ?? null,
@@ -1055,7 +1064,7 @@ export class MatchScene {
           ? 1
           : crowded
             ? 0
-            : Math.max(0, Math.min(1, (LABEL_RANGE - distance) / 3));
+            : Math.max(0, Math.min(1, (LABEL_RANGE - distance) / 2.5));
         entry.view.setLabel(opacity);
       }
     }
