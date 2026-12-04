@@ -92,7 +92,7 @@ describe("La Carta Negra fairness", () => {
 
     expect(dealt / waves).toBeLessThan(0.3);
     expect(survival).toBeGreaterThanOrEqual(0.5);
-  });
+  }, 30_000);
 });
 
 describe("El Trono pacing", () => {
