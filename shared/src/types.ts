@@ -56,6 +56,7 @@ export interface PlayerView {
   z: number;
   rotation: number;
   name: string;
+  slot: number;
   connected: boolean;
   team: number;
   ready: boolean;

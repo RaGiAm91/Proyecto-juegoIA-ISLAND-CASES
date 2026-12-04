@@ -142,6 +142,41 @@ describe("MatchDirector lobby", () => {
     expect(player?.bot).toBe(true);
     expect(player?.alive).toBe(true);
   });
+
+  it("keeps a fixed slot per player through leaves, deaths and bot takeovers", () => {
+    const director = createDirector(6);
+    const a = director.addHuman("a", "Ana");
+    const b = director.addHuman("b", "Beto");
+    const c = director.addHuman("c", "Cris");
+
+    expect([a.slot, b.slot, c.slot]).toEqual([1, 2, 3]);
+
+    director.removePlayer("b");
+    expect(director.addHuman("d", "Dani").slot).toBe(2);
+
+    for (const id of ["a", "c", "d"]) {
+      director.setReady(id, true);
+    }
+
+    expect(director.requestStart("a")).toBe(true);
+    runUntil(director, () => director.phase === MATCH_PHASES.INTRO, 10);
+
+    const before = new Map([...director.contestants].map(([id, player]) => [id, player.slot]));
+    const slots = [...before.values()];
+
+    expect(new Set(slots).size).toBe(slots.length);
+    expect(slots.every((slot) => slot >= 1 && slot <= 20)).toBe(true);
+
+    director.removePlayer("a");
+    c.alive = false;
+    director.tick(DT);
+
+    for (const [id, player] of director.contestants) {
+      expect(player.slot).toBe(before.get(id));
+    }
+
+    expect(director.contestants.get("a")?.bot).toBe(true);
+  });
 });
 
 describe("MatchDirector full match", () => {

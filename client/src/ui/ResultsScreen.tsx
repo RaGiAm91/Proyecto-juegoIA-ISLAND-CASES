@@ -12,6 +12,10 @@ import { useGame } from "../game/store";
 import { formatClock } from "./hooks";
 import styles from "./ResultsScreen.module.css";
 
+function slotLabel(slot: number): string {
+  return slot > 0 ? `Nº ${slot} · ` : "";
+}
+
 export function ResultsScreen({ onLeave }: { onLeave: () => void }): React.JSX.Element | null {
   const phase = useGame((state) => state.snapshot?.phase);
   const results = useGame((state) => state.results);
@@ -65,7 +69,9 @@ export function ResultsScreen({ onLeave }: { onLeave: () => void }): React.JSX.E
             <strong>{teamName(winner.team)}</strong>
             <em>
               {winner.members
-                .map((member) => `${member.name}${member.bot ? " (IA)" : ""}`)
+                .map(
+                  (member) => `${slotLabel(member.slot)}${member.name}${member.bot ? " (IA)" : ""}`,
+                )
                 .join(" & ")}
             </em>
           </p>
@@ -92,6 +98,7 @@ export function ResultsScreen({ onLeave }: { onLeave: () => void }): React.JSX.E
                         className={member.alive ? "" : styles.dead}
                         title={member.alive ? "Vivo" : deathCauseLabel(member.deathCause)}
                       >
+                        {slotLabel(member.slot)}
                         {member.name}
                       </i>
                     ))}

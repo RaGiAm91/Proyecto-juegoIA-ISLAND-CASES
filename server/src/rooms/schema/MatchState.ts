@@ -8,6 +8,7 @@ export const PlayerState = schema(
     z: t.float32().default(0),
     rotation: t.float32().default(0),
     name: t.string().default(DEFAULT_PLAYER_NAME),
+    slot: t.uint8().default(0),
     connected: t.boolean().default(true),
     team: t.int8().default(-1),
     ready: t.boolean().default(false),

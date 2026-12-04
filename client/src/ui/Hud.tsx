@@ -466,7 +466,7 @@ export function DeathScreen({ hidden }: { hidden: boolean }): React.JSX.Element 
           {spectating.free
             ? "Cámara libre"
             : target
-              ? `Siguiendo a ${target.name}`
+              ? `Siguiendo a ${target.name}${target.slot > 0 ? ` · Nº ${target.slot}` : ""}`
               : "Sin objetivo"}
         </strong>
         <span className={styles.spectatorKeys}>

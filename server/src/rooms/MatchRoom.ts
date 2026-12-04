@@ -433,6 +433,7 @@ export class MatchRoom extends Room {
       player.z = contestant.z;
       player.rotation = contestant.rotation;
       player.name = contestant.name;
+      player.slot = contestant.slot;
       player.connected = contestant.connected || contestant.bot;
       player.team = contestant.team;
       player.ready = contestant.ready;

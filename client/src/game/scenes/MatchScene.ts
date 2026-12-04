@@ -109,27 +109,6 @@ const ACTION_GAMES: Readonly<Record<string, string>> = {
   "black-card": "Quitarle la carta a tu pareja",
 };
 
-function backNumbers(players: ReadonlyMap<string, PlayerView>): Map<string, number> {
-  const teams = new Map<number, string[]>();
-
-  players.forEach((player, sessionId) => {
-    if (player.team >= 0) {
-      const members = teams.get(player.team) ?? [];
-      members.push(sessionId);
-      teams.set(player.team, members);
-    }
-  });
-
-  const numbers = new Map<string, number>();
-
-  for (const [team, members] of teams) {
-    members.sort();
-    members.slice(0, 2).forEach((sessionId, index) => numbers.set(sessionId, team * 2 + index + 1));
-  }
-
-  return numbers;
-}
-
 interface CharacterEntry {
   view: CharacterView;
   isLocal: boolean;
@@ -1067,7 +1046,6 @@ export class MatchScene {
     const smoothing = smoothingFactor(REMOTE_INTERPOLATION_RATE, visualDt);
     const target = this.rig.camera.target;
     const crowded = CROWDED_PHASES.has(state.phase);
-    const numbers = backNumbers(state.players);
 
     for (const [sessionId, entry] of this.characters) {
       const player = state.players.get(sessionId);
@@ -1102,7 +1080,7 @@ export class MatchScene {
         entry.view.setIdentity(teamColor(player.team), partner);
       }
 
-      entry.view.setNumber(numbers.get(sessionId) ?? null);
+      entry.view.setNumber(player.slot > 0 ? player.slot : null);
 
       const moved =
         Math.hypot(root.position.x - entry.lastX, root.position.z - entry.lastZ) /

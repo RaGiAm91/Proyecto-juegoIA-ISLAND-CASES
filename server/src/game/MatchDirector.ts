@@ -433,6 +433,18 @@ export class MatchDirector {
     this.updateSpectators();
   }
 
+  private freeSlot(): number {
+    const taken = new Set([...this.contestants.values()].map((player) => player.slot));
+
+    for (let slot = 1; slot <= MAX_PLAYERS; slot += 1) {
+      if (!taken.has(slot)) {
+        return slot;
+      }
+    }
+
+    return 0;
+  }
+
   private createContestant(id: string, name: string, bot: boolean): Contestant {
     this.joinCounter += 1;
 
@@ -443,6 +455,7 @@ export class MatchDirector {
       autopilot: false,
       connected: true,
       joinOrder: this.joinCounter,
+      slot: this.freeSlot(),
       team: NO_TEAM,
       ready: bot,
       x: 0,
@@ -892,6 +905,7 @@ export class MatchDirector {
       members: entry.members.map((member) => ({
         id: member.id,
         name: member.name,
+        slot: member.slot,
         bot: member.bot,
         alive: member.alive,
         score: member.score,

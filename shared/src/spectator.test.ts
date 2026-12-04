@@ -10,6 +10,7 @@ function player(overrides: Partial<PlayerView> = {}): PlayerView {
     z: 0,
     rotation: 0,
     name: "Investigador",
+    slot: 1,
     connected: true,
     team: 0,
     ready: true,

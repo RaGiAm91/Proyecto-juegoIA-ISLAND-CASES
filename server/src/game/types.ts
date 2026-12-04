@@ -34,6 +34,7 @@ export interface Contestant {
   autopilot: boolean;
   connected: boolean;
   joinOrder: number;
+  slot: number;
   team: number;
   ready: boolean;
   x: number;

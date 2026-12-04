@@ -62,6 +62,7 @@ export interface FxEvent {
 export interface ResultMember {
   id: string;
   name: string;
+  slot: number;
   bot: boolean;
   alive: boolean;
   score: number;
