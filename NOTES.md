@@ -118,6 +118,10 @@ existing UI, tests and docs are Spanish). These notes are in English.
 - **Phase 4** — done. Mansion facade and entrance, night sky and moon, animated CC0 characters tinted per team,
   path lanterns moved off the entrance path.
 
+- **Phase 5** — done. Redesigned UI in one font family (Josefin Sans), game-show vote and results screens, host
+  voice, synthesized SFX for every event (including tile crack/fall in La Última Baldosa), phase music, a spawn
+  camera that frames the portico, and `npm start` serving the built client on port 2567 (one command, LAN-ready).
+
 ### Missing / fallbacks
 
 - The mansion facade is procedural instead of a downloaded model: it has to match the existing walls, rooms

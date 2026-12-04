@@ -1,3 +1,6 @@
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
 import { PROTOCOL_VERSION, ROOM_NAME } from "@island-cases/shared";
 import { defineRoom, defineServer } from "colyseus";
 import cors from "cors";
@@ -8,6 +11,7 @@ import { getMatchResult } from "./gameplay/matchResults.js";
 import { MatchRoom } from "./rooms/MatchRoom.js";
 
 const MATCH_ID_PATTERN = /^[\w-]{1,64}$/;
+const CLIENT_DIST = fileURLToPath(new URL("../../client/dist", import.meta.url));
 
 export const server = defineServer({
   rooms: {
@@ -42,6 +46,10 @@ export const server = defineServer({
 
       response.json(result);
     });
+
+    if (existsSync(CLIENT_DIST)) {
+      app.use(express.static(CLIENT_DIST, { maxAge: "1h" }));
+    }
   },
 });
 

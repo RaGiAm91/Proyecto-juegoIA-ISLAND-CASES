@@ -16,6 +16,7 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 
+import { sfx } from "../audio/Sfx";
 import {
   abyss,
   cardBanner,
@@ -115,11 +116,38 @@ export function buildLastTileArena(scene: Scene): ArenaInstance {
   }
 
   const materials = tiles.map((tile) => tile.mesh.material);
+  const previous: number[] = [];
+  let soundCooldown = 0;
 
   return {
     root,
     update(frame: ArenaFrame): void {
       const states = frame.state.gameId === "last-tile" ? frame.state.game.tiles : [];
+      soundCooldown = Math.max(0, soundCooldown - frame.dt);
+      let cracked = false;
+      let fell = false;
+
+      states.forEach((state, index) => {
+        const before = previous[index];
+
+        if (before !== undefined && before !== state) {
+          cracked ||= state === TILE_STATE.WARNING;
+          fell ||= state === TILE_STATE.GONE;
+        }
+
+        previous[index] = state;
+      });
+
+      if (frame.active && soundCooldown === 0 && (cracked || fell)) {
+        soundCooldown = 0.15;
+
+        if (cracked) {
+          sfx.tileCrack();
+        } else {
+          sfx.whoosh(0.35, 0.05);
+        }
+      }
+
       const pulse = 0.55 + Math.abs(Math.sin(frame.time * 9)) * 0.9;
       warning.emissiveColor = Color3.FromHexString("#E0283C").scale(pulse);
 

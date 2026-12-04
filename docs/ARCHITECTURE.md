@@ -31,7 +31,7 @@ shared/   protocolo, tipos, constantes, validación, matemáticas, estructura, c
 ## Flujo de red
 
 ```text
-mensaje lobby:ready -> MatchRoom -> fase WAITING/COUNTDOWN/PLAYING
+mensajes lobby:* / match:* -> MatchRoom -> MatchDirector (LOBBY → INTRO → BRIEFING → VOTE → ROOM_INTRO → ROOM_PLAY → ROOM_RESULT → … → FINAL)
 input del cliente -> mensaje player:input -> MatchRoom
 E cerca de una pista -> mensaje clue:inspect -> MatchRoom
 E cerca de un punto del hub -> mensaje hub:interact -> MatchRoom
@@ -105,13 +105,22 @@ cliente -> interpolación -> personajes remotos
 - `resolveCollisions` empuja al jugador hacia el lado más cercano o fuera de la cara del AABB más próxima.
 - El cliente y el servidor usan el mismo layout, por lo que la predicción local no atraviesa muebles ni tabiques.
 
-## Lobby
+## Partida (MatchDirector)
 
-- Los jugadores entran en `WAITING` y se emparejan por orden de llegada en equipos de 2.
-- `lobby:ready` alterna el estado `ready` del jugador; el servidor valida el payload con Zod.
-- La partida pasa a `COUNTDOWN` cuando todas las parejas están completas y listas; un cambio durante la cuenta atrás devuelve el lobby a `WAITING`.
-- `COUNTDOWN_SECONDS = 3`; al terminar, la sala pasa a `PLAYING` y entonces se acepta `player:input`.
-- Si un jugador abandona, se reasignan los equipos y se reinician los estados `ready`.
+- `server/src/game/MatchDirector.ts` es el núcleo puro de la partida: sin Colyseus, con RNG con semilla, testeable
+  con `tick(dt)`. `MatchRoom` solo traduce mensajes y copia su estado al esquema sincronizado.
+- **LOBBY**: parejas por orden de llegada; `lobby:join-team` cambia de pareja, `lobby:fill` fija el total de parejas
+  (las que faltan se rellenan con bots) y un humano sin pareja recibe un compañero IA. El anfitrión es el primer
+  humano conectado; si se desconecta, el rol pasa al siguiente conectado.
+- **INTRO**: todos aparecen en la isla y entran en la mansión; termina antes si todos los humanos llegan al vestíbulo.
+- **BRIEFING**: el anfitrión explica las reglas (saltable si todos pulsan Enter).
+- **VOTE**: cartas con recuento en directo; empate resuelto al azar; una sala no se repite.
+- **ROOM_INTRO / ROOM_PLAY / ROOM_RESULT**: teletransporte a la arena de la sala (x = 300 + i·100), juego y
+  resumen. Cada sala es una clase `MiniGame` en `server/src/game/games/` con su IA de bots en `bots.ts`.
+- **FINAL**: clasificación, momentos destacados y «Jugar otra vez»; a los 60 s vuelve solo al lobby.
+- Una pareja queda fuera cuando sus dos miembros mueren; gana la última pareja viva tras 4 salas o antes si solo
+  queda una.
+- Un humano que se desconecta durante la partida pasa a piloto automático; si abandona, un bot ocupa su lugar.
 
 ## Expediente e inspección
 
@@ -132,7 +141,8 @@ cliente -> interpolación -> personajes remotos
 
 ## Eventos, muerte y espectador
 
-- `shared/events.ts` define los eventos disparados por la primera inspección de cada pista; `firma-sangrienta` es el evento mortal asociado al libro de visitas.
+- `shared/events.ts` define los eventos disparados por la primera inspección de cada pista; las pistas quedan como coleccionables de ambientación y ya no matan.
+- Las muertes vienen de las salas (`cause` en el evento `fx` del servidor) y disparan cámara lenta, destello y sonido en el cliente.
 - El servidor valida `clue:inspect`, registra la pista por equipo y añade el evento al registro solo una vez por partida.
 - Un evento mortal fija `alive = false`, guarda la causa y activa `spectating`; no hay respawn.
 - `chooseSpectatorTarget` prefiere un compañero de equipo vivo y conectado, y cae a cualquier jugador vivo y conectado.
@@ -163,7 +173,17 @@ cliente -> interpolación -> personajes remotos
 - "Chill Wave" — Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0. https://creativecommons.org/licenses/by/4.0/
 - "Magic Forest" — Kevin MacLeod (incompetech.com). Licensed under Creative Commons: By Attribution 4.0. https://creativecommons.org/licenses/by/4.0/
 
-## Siguientes cortes verticales
+## Presentación (cliente)
 
-1. Puntuación, resultados y administración.
-2. Terror ambiental y chat.
+- `world/buildExterior.ts`: fachada, tejados, chimeneas y pórtico «BLACKWOOD» con faroles; `world/buildSky.ts`:
+  cúpula de cielo con estrellas y luna.
+- `characters/avatarLoader.ts`: carga una vez el GLB de Quaternius y crea una instancia animada por jugador
+  (Idle/Walk/Run/Death), con traje y corbata teñidos por pareja; si falla, `CharacterView` usa el cuerpo procedural.
+- `arenas/`: una arena por sala, creada al verla por primera vez; `ArenaManager` decide cuál se ve y sus límites
+  de cámara.
+- `scenes/CameraRig.ts`: cámara en tercera persona con límites por habitación y arena para no atravesar paredes.
+- `fx/Effects.ts`: sacudida, destellos, cámara lenta y partículas; `audio/Sfx.ts`: efectos sintetizados.
+
+## Estado y pendientes
+
+Ver [NOTES.md](../NOTES.md): decisiones, las seis salas, estado por fase y lista priorizada de pendientes.
