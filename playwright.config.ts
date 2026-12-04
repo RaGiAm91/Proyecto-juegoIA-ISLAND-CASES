@@ -14,6 +14,7 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     ...devices["Desktop Chrome"],
+    viewport: { width: 800, height: 600 },
     launchOptions: {
       args: [
         "--use-gl=angle",
