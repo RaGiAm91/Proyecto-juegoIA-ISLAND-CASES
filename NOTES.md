@@ -159,3 +159,6 @@ existing UI, tests and docs are Spanish). These notes are in English.
   `freeCameraAnchor`; "Volver a jugador" button and F key label.
 - **Characters**: option C implemented (see Decisions). Proposal sheet `docs/character-options/options.png`,
   final check `docs/character-options/final.png` (two pairs at 16 m + back close-up).
+- **E2E join fix**: the 2-browser test failed at the lobby join because the second SwiftShader page took longer
+  than Colyseus' default 15 s seat reservation to open its WebSocket, so its join hung. `MatchRoom` now reserves
+  seats for 60 s (also helps slow school laptops). The E2E passes locally again (2.2 min).

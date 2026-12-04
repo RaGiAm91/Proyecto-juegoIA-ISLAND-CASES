@@ -260,6 +260,7 @@ export class MatchRoom extends Room {
   };
 
   override onCreate(): void {
+    this.seatReservationTimeout = 60;
     this.director = new MatchDirector(this.roomId, {
       timings: scaledTimings(),
       mansionObstacles: () => getActiveMansionObstacles([...this.state.openDoors]),
