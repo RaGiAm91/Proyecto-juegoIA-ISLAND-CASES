@@ -1060,11 +1060,12 @@ export class MatchScene {
 
       if (visible && !entry.isLocal) {
         const distance = Math.hypot(root.position.x - target.x, root.position.z - target.z);
-        const opacity = partner
-          ? 1
-          : crowded
-            ? 0
-            : Math.max(0, Math.min(1, (LABEL_RANGE - distance) / 2.5));
+        const eye = this.rig.camera.position;
+        const fromCamera = Math.hypot(root.position.x - eye.x, root.position.z - eye.z);
+        const nearCamera = Math.max(0, Math.min(1, (fromCamera - 2.5) / 1.5));
+        const opacity =
+          (partner ? 1 : crowded ? 0 : Math.max(0, Math.min(1, (LABEL_RANGE - distance) / 2.5))) *
+          nearCamera;
         entry.view.setLabel(opacity);
       }
     }

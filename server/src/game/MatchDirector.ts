@@ -59,7 +59,7 @@ export interface DirectorTimings {
 export const DEFAULT_TIMINGS: DirectorTimings = {
   lobbyCountdown: LOBBY_COUNTDOWN_SECONDS,
   intro: 75,
-  briefing: 32,
+  briefing: 38,
   vote: 22,
   roomIntro: 9,
   result: 9,

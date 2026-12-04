@@ -117,13 +117,26 @@ existing UI, tests and docs are Spanish). These notes are in English.
   and every room with 20 players; the E2E test plays a 2-human match end to end in Chromium.
 - **Phase 4** — done. Mansion facade and entrance, night sky and moon, animated CC0 characters tinted per team,
   path lanterns moved off the entrance path.
-
 - **Phase 5** — done. Redesigned UI in one font family (Josefin Sans), game-show vote and results screens, host
   voice, synthesized SFX for every event (including tile crack/fall in La Última Baldosa), phase music, a spawn
   camera that frames the portico, and `npm start` serving the built client on port 2567 (one command, LAN-ready).
+- **Phase 6** — done. All six rooms played in the browser (forced orders with `FORCE_GAME`), a full match to the
+  results screen with no console errors, 60 fps with 16 animated avatars, production build on :2567. Fixes: name
+  tags fade near the camera, the results buttons stay visible on short screens, the host voice is an ElevenLabs
+  recording synced to the subtitles (briefing 38 s, skippable).
 
 ### Missing / fallbacks
 
 - The mansion facade is procedural instead of a downloaded model: it has to match the existing walls, rooms
   and server collision exactly, which a stock model would not.
 - The host NPC has no rigged model (procedural by design).
+
+## 6. Rough edges and TODO (priority order)
+
+1. Bots are competent but predictable (straight-line paths, no feints); smarter throne and black-card play.
+2. Avatars share one suit model; a second body or hats would make pairs easier to tell apart at a distance.
+3. Mansion interior rooms reuse a small prop set; more Kenney furniture would sell the 1954 setting.
+4. Network: no client-side interpolation tuning for poor Wi-Fi; test on the school network before showing it.
+5. The host voice only covers the briefing; room intros still use subtitles only.
+6. No persistent scoreboard between matches (SQLite with `better-sqlite3` is the planned store).
+7. Mobile and gamepad input are not supported.
