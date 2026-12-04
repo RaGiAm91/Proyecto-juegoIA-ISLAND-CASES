@@ -163,7 +163,7 @@ export async function loadAvatarFactory(scene: Scene): Promise<AvatarFactory | n
             ? { idle: 0, walk: 0, run: 0, death: 1 }
             : speed < 0.25 && !airborne
               ? { idle: 1, walk: 0, run: 0, death: 0 }
-              : speed < WALK_SPEED + 1.2 && !airborne
+              : speed < WALK_SPEED && !airborne
                 ? { idle: 0, walk: 1, run: 0, death: 0 }
                 : { idle: 0, walk: 0, run: 1, death: 0 };
           const blend = down ? 1 : Math.min(1, dt * 10);
