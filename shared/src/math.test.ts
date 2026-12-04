@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { applyMovement, clamp, lerpAngle, normalizeAxes, smoothingFactor } from "./math.js";
+import {
+  applyMovement,
+  clamp,
+  isGrounded,
+  lerpAngle,
+  normalizeAxes,
+  smoothingFactor,
+  stepVertical,
+} from "./math.js";
 
 describe("normalizeAxes", () => {
   it("keeps vectors inside the unit circle", () => {
@@ -69,5 +77,41 @@ describe("smoothingFactor", () => {
     expect(smoothingFactor(8, 0)).toBe(0);
     expect(smoothingFactor(8, 0.05)).toBeGreaterThan(0);
     expect(smoothingFactor(8, 0.05)).toBeLessThan(1);
+  });
+});
+
+describe("arena movement and jumping", () => {
+  it("clamps players to the arena rectangle instead of the island", () => {
+    const player = { x: 300, z: 0 };
+    const area = { minX: 290, maxX: 310, minZ: -10, maxZ: 10 };
+
+    applyMovement(player, { moveX: 1, moveZ: 0 }, 4, 10, 39, [], area);
+
+    expect(player.x).toBeCloseTo(310 - 0.35);
+    expect(player.z).toBe(0);
+  });
+
+  it("jumps from the ground and lands again", () => {
+    const body = { y: 0, vy: 0 };
+
+    expect(stepVertical(body, true, true, 0.05)).toBe(true);
+    expect(body.y).toBeGreaterThan(0);
+
+    for (let step = 0; step < 40; step += 1) {
+      stepVertical(body, false, true, 0.05);
+    }
+
+    expect(body).toEqual({ y: 0, vy: 0 });
+  });
+
+  it("falls when the floor disappears", () => {
+    const body = { y: 0, vy: 0 };
+
+    for (let step = 0; step < 20; step += 1) {
+      stepVertical(body, false, false, 0.05);
+    }
+
+    expect(body.y).toBeLessThan(-3);
+    expect(isGrounded(body, true)).toBe(false);
   });
 });

@@ -1,38 +1,66 @@
 import { describe, expect, it } from "vitest";
 
-import { assignTeam, canStartMatch, type LobbyPlayer } from "./lobby.js";
+import {
+  canJoinTeam,
+  canStartMatch,
+  firstEmptyTeam,
+  firstOpenTeam,
+  planBots,
+  type LobbyMember,
+} from "./lobby.js";
 
-function player(team: number, ready = true, connected = true): LobbyPlayer {
-  return { team, ready, connected };
+function member(team: number, ready = true, bot = false, connected = true): LobbyMember {
+  return { team, ready, connected, bot };
 }
 
-describe("assignTeam", () => {
-  it("pairs consecutive players into the same team", () => {
-    expect(assignTeam(0)).toBe(0);
-    expect(assignTeam(1)).toBe(0);
-    expect(assignTeam(2)).toBe(1);
-    expect(assignTeam(19)).toBe(9);
+describe("team forming", () => {
+  it("puts a newcomer next to a lone player first", () => {
+    expect(firstOpenTeam([member(0), member(0), member(1)])).toBe(1);
+  });
+
+  it("opens a new team when every team is full", () => {
+    expect(firstOpenTeam([member(0), member(0)])).toBe(1);
+    expect(firstEmptyTeam([member(0), member(2)])).toBe(1);
+  });
+
+  it("rejects full teams and invalid indices", () => {
+    expect(canJoinTeam([member(0), member(0)], 0)).toBe(false);
+    expect(canJoinTeam([member(0)], 0)).toBe(true);
+    expect(canJoinTeam([], 10)).toBe(false);
   });
 });
 
 describe("canStartMatch", () => {
-  it("allows a complete ready pair", () => {
-    expect(canStartMatch([player(0), player(0)])).toBe(true);
+  it("allows a single ready human (solo mode)", () => {
+    expect(canStartMatch([member(0)])).toBe(true);
   });
 
-  it("rejects a lone player", () => {
-    expect(canStartMatch([player(0)])).toBe(false);
+  it("waits for every connected human", () => {
+    expect(canStartMatch([member(0), member(0, false)])).toBe(false);
   });
 
-  it("rejects an incomplete team", () => {
-    expect(canStartMatch([player(0), player(1)])).toBe(false);
+  it("ignores bots and disconnected players", () => {
+    expect(canStartMatch([member(0), member(0, false, true), member(1, false, false, false)])).toBe(
+      true,
+    );
   });
 
-  it("rejects a pair with a player not ready", () => {
-    expect(canStartMatch([player(0), player(0, false)])).toBe(false);
+  it("needs at least one human", () => {
+    expect(canStartMatch([member(0, true, true)])).toBe(false);
+  });
+});
+
+describe("planBots", () => {
+  it("gives lone players a partner and fills empty teams", () => {
+    expect(planBots([member(0), member(1), member(1)], 4)).toEqual({
+      partnerTeams: [0],
+      newTeams: [2, 3],
+    });
   });
 
-  it("rejects a pair with a disconnected player", () => {
-    expect(canStartMatch([player(0), player(0, true, false)])).toBe(false);
+  it("never exceeds ten teams", () => {
+    const plan = planBots([member(0)], 99);
+
+    expect(plan.newTeams).toHaveLength(9);
   });
 });

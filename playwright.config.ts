@@ -4,7 +4,7 @@ export default defineConfig({
   testDir: "./tests/e2e",
   fullyParallel: false,
   workers: 1,
-  timeout: 30_000,
+  timeout: 420_000,
   expect: {
     timeout: 10_000,
   },
@@ -14,6 +14,7 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     ...devices["Desktop Chrome"],
+    viewport: { width: 800, height: 600 },
     launchOptions: {
       args: [
         "--use-gl=angle",
@@ -26,8 +27,9 @@ export default defineConfig({
   webServer: [
     {
       command: "npm run dev:server",
+      env: { MATCH_TIME_SCALE: "0.3", FORCE_GAME: "red-light" },
       url: "http://localhost:2567/health",
-      reuseExistingServer: true,
+      reuseExistingServer: false,
       timeout: 120_000,
     },
     {

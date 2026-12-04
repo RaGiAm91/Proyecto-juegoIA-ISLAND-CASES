@@ -32,6 +32,7 @@ export const MANSION_OBSTACLES: readonly Obstacle[] = [
   { id: "chair-sw", minX: -1.6, maxX: -0.8, minZ: -2.3, maxZ: -1.5 },
   { id: "chair-se", minX: 0.8, maxX: 1.6, minZ: -2.3, maxZ: -1.5 },
   { id: "fireplace", minX: -8.5, maxX: -4.3, minZ: 8.25, maxZ: 9.9 },
+  { id: "host-npc", minX: -6.45, maxX: -5.55, minZ: 0.15, maxZ: 1.05 },
   ...ENTRANCE_HALL_PROPS.map((prop) => ({
     id: prop.id,
     minX: prop.minX,

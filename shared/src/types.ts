@@ -1,5 +1,4 @@
 import type { MATCH_PHASES } from "./constants.js";
-import type { PlayerStatus } from "./flow.js";
 
 export type MatchPhase = (typeof MATCH_PHASES)[keyof typeof MATCH_PHASES];
 
@@ -11,6 +10,7 @@ export interface MovementAxes {
 export interface PlayerInput extends MovementAxes {
   seq: number;
   yaw: number;
+  jump?: boolean;
 }
 
 export interface JoinOptions {
@@ -19,6 +19,18 @@ export interface JoinOptions {
 
 export interface ReadyPayload {
   ready: boolean;
+}
+
+export interface JoinTeamPayload {
+  team: number;
+}
+
+export interface FillTeamsPayload {
+  teams: number;
+}
+
+export interface VotePayload {
+  gameId: string;
 }
 
 export interface InspectPayload {
@@ -44,24 +56,53 @@ export interface PlayerView {
   z: number;
   rotation: number;
   name: string;
+  slot: number;
   connected: boolean;
   team: number;
   ready: boolean;
+  bot: boolean;
   alive: boolean;
+  downed: boolean;
+  carrying: boolean;
+  safe: boolean;
   spectating: boolean;
   spectatorTarget: string;
   deathCause: string;
-  flowStatus: PlayerStatus;
-  flowTeam: number;
+  arena: string;
+  score: number;
+  roundScore: number;
 }
 
 export interface TeamView {
   discoveredClues: readonly string[];
 }
 
+export interface GameSyncView {
+  tag: string;
+  cue: string;
+  a: number;
+  b: number;
+  c: number;
+  n: number;
+  tiles: readonly number[];
+}
+
 export interface MatchStateView {
+  matchId: string;
   phase: MatchPhase;
-  countdown: number;
+  timer: number;
+  phaseDuration: number;
+  round: number;
+  hostId: string;
+  fillTeams: number;
+  gameId: string;
+  playedGames: readonly string[];
+  voteOptions: readonly string[];
+  voteCounts: readonly number[];
+  skips: number;
+  humans: number;
+  winnerTeam: number;
+  game: GameSyncView;
   players: ReadonlyMap<string, PlayerView>;
   teams: ReadonlyMap<string, TeamView>;
   eventLog: readonly string[];

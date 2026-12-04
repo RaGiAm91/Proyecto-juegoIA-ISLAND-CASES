@@ -1,7 +1,19 @@
 import { findMansionZone, type MansionBounds } from "./mansion.js";
 
-export const START_ROOM_ID = "main-hall";
-export const START_ROOM_NAME = "Salón principal";
+export const START_ROOM_ID = "entrance-hall";
+export const START_ROOM_NAME = "Vestíbulo";
+
+export const FRONT_DOOR_ID = "front-door";
+export const FRONT_DOOR_POSITION = { x: -7, z: -10 } as const;
+export const HOST_POSITION = { x: -6, z: 0.6 } as const;
+
+export function hallSlot(index: number): { x: number; z: number } {
+  const slot = index % 25;
+  const col = slot % 5;
+  const row = Math.floor(slot / 5);
+
+  return { x: -8 + col * 1.1, z: -8.4 + row * 1.1 };
+}
 
 export const ISLAND_SPAWN_CENTER = { x: -7, z: -24 };
 export const ISLAND_SPAWN_RADIUS = 5;

@@ -1,55 +1,62 @@
 import {
-  applyMovement,
-  assignTeam,
-  canStartMatch,
-  chooseSpectatorTarget,
+  buildHubPanelPayload,
   CLIENT_MESSAGES,
   CLUE_BY_ID,
-  COUNTDOWN_SECONDS,
   DEFAULT_PLAYER_NAME,
   debugSetPositionSchema,
   DOOR_BY_ID,
   doorInteractSchema,
   emptyPayloadSchema,
+  fillTeamsSchema,
+  FRONT_DOOR_ID,
   GAME_EVENT_BY_CLUE,
+  getActiveMansionObstacles,
   HUB_INTERACTABLE_BY_ID,
   hubInteractSchema,
-  buildHubPanelPayload,
   inspectSchema,
-  isInStartRoom,
-  islandSpawnPoint,
   isClueInRange,
+  isGameId,
   isDoorInRange,
   isHubInteractableInRange,
   joinOptionsSchema,
-  matchVoteSchema,
+  joinTeamSchema,
   MATCH_PHASES,
-  getActiveMansionObstacles,
   MAX_PLAYERS,
   playerInputSchema,
-  PLAYER_SPEED,
-  ROOM_BOUNDS,
+  readySchema,
   SERVER_MESSAGES,
   TICK_RATE,
+  voteSchema,
 } from "@island-cases/shared";
 import type {
   DebugSetPositionPayload,
+  GameId,
   DoorInteractPayload,
+  FillTeamsPayload,
   HubInteractPayload,
   InspectPayload,
   JoinOptions,
-  MatchVote,
+  JoinTeamPayload,
   PlayerInput,
+  ReadyPayload,
+  VotePayload,
 } from "@island-cases/shared";
 import { Room, type Client, type CloseCode, validate } from "colyseus";
 
-import { DEFAULT_TIMINGS, MatchFlow, type MatchTimings } from "../gameplay/matchFlow.js";
+import { DEFAULT_TIMINGS, MatchDirector, type DirectorTimings } from "../game/MatchDirector.js";
 import { storeMatchResult } from "../gameplay/matchResults.js";
 import { MatchState, PlayerState, TeamState } from "./schema/MatchState.js";
 
 const DOOR_AUTO_CLOSE_SECONDS = 1.1;
 const DOOR_CLOSE_DELAY_SECONDS = 0.35;
 const DOOR_CLEARANCE = 1.2;
+const MANSION_PHASES: ReadonlySet<string> = new Set([
+  MATCH_PHASES.LOBBY,
+  MATCH_PHASES.INTRO,
+  MATCH_PHASES.BRIEFING,
+  MATCH_PHASES.VOTE,
+  MATCH_PHASES.FINAL,
+]);
 
 function isPlayerInDoorway(
   door: { axis: "x" | "z"; x: number; z: number; width: number },
@@ -63,89 +70,139 @@ function isPlayerInDoorway(
     : Math.abs(z - door.z) <= DOOR_CLEARANCE && Math.abs(x - door.x) <= halfSpan;
 }
 
-function scaledTimings(): MatchTimings {
+function forcedGame(): ((options: readonly GameId[]) => GameId | undefined) | undefined {
+  const forced = (process.env.FORCE_GAME ?? "").split(",").filter(isGameId);
+
+  if (process.env.NODE_ENV === "production" || forced.length === 0) {
+    return undefined;
+  }
+
+  return (options) => forced.find((id) => options.includes(id));
+}
+
+export function scaledTimings(): DirectorTimings {
   const scale = Number(process.env.MATCH_TIME_SCALE ?? "1");
   const factor = Number.isFinite(scale) && scale > 0 ? scale : 1;
   const entries = Object.entries(DEFAULT_TIMINGS).map(([key, value]) => [key, value * factor]);
 
-  return Object.fromEntries(entries) as unknown as MatchTimings;
+  return Object.fromEntries(entries) as unknown as DirectorTimings;
 }
 
 function sameValues(current: ArrayLike<unknown>, next: readonly unknown[]): boolean {
   return current.length === next.length && next.every((value, index) => current[index] === value);
 }
 
+function replaceArray<T>(
+  target: { clear(): void; push(...items: T[]): number } & ArrayLike<T>,
+  next: readonly T[],
+): void {
+  if (!sameValues(target, next)) {
+    target.clear();
+    target.push(...next);
+  }
+}
+
 export class MatchRoom extends Room {
   override maxClients = MAX_PLAYERS;
   override state = new MatchState();
 
-  private readonly lastInputs = new Map<string, PlayerInput>();
   private readonly lastSequences = new Map<string, number>();
-  private flow = new MatchFlow("pending");
   private readonly doorCloseTimers = new Map<string, number>();
+  private director = new MatchDirector("pending");
+  private resultsSent = false;
+  private lastPhase = "";
 
   override messages = {
     [CLIENT_MESSAGES.PLAYER_INPUT]: validate(
       playerInputSchema,
       (client: Client, input: PlayerInput) => {
-        const player = this.state.players.get(client.sessionId);
+        const previous = this.lastSequences.get(client.sessionId) ?? -1;
 
-        if (!player?.connected || !player.alive) {
-          return;
-        }
-
-        const previousSequence = this.lastSequences.get(client.sessionId) ?? -1;
-
-        if (input.seq <= previousSequence) {
+        if (input.seq <= previous) {
           return;
         }
 
         this.lastSequences.set(client.sessionId, input.seq);
-        this.lastInputs.set(client.sessionId, input);
+        this.director.setInput(client.sessionId, {
+          moveX: input.moveX,
+          moveZ: input.moveZ,
+          yaw: input.yaw,
+          jump: input.jump === true,
+        });
       },
     ),
+    [CLIENT_MESSAGES.PLAYER_ACTION]: validate(emptyPayloadSchema, (client: Client) => {
+      this.director.queueAction(client.sessionId);
+    }),
+    [CLIENT_MESSAGES.LOBBY_READY]: validate(
+      readySchema,
+      (client: Client, payload: ReadyPayload) => {
+        this.director.setReady(client.sessionId, payload.ready);
+      },
+    ),
+    [CLIENT_MESSAGES.LOBBY_JOIN_TEAM]: validate(
+      joinTeamSchema,
+      (client: Client, payload: JoinTeamPayload) => {
+        this.director.joinTeam(client.sessionId, payload.team);
+      },
+    ),
+    [CLIENT_MESSAGES.LOBBY_FILL]: validate(
+      fillTeamsSchema,
+      (client: Client, payload: FillTeamsPayload) => {
+        this.director.setFill(client.sessionId, payload.teams);
+      },
+    ),
+    [CLIENT_MESSAGES.LOBBY_START]: validate(emptyPayloadSchema, (client: Client) => {
+      this.director.requestStart(client.sessionId);
+    }),
+    [CLIENT_MESSAGES.MATCH_SKIP]: validate(emptyPayloadSchema, (client: Client) => {
+      this.director.skip(client.sessionId);
+    }),
+    [CLIENT_MESSAGES.MATCH_VOTE]: validate(voteSchema, (client: Client, payload: VotePayload) => {
+      this.director.vote(client.sessionId, payload.gameId);
+    }),
+    [CLIENT_MESSAGES.MATCH_AGAIN]: validate(emptyPayloadSchema, (client: Client) => {
+      this.director.playAgain(client.sessionId);
+    }),
     [CLIENT_MESSAGES.CLUE_INSPECT]: validate(
       inspectSchema,
       (client: Client, payload: InspectPayload) => {
-        if (this.state.phase !== MATCH_PHASES.PLAYING) {
-          return;
-        }
-
         const player = this.state.players.get(client.sessionId);
         const clue = CLUE_BY_ID.get(payload.clueId);
 
         if (
-          !player ||
-          !player.connected ||
+          !MANSION_PHASES.has(this.state.phase) ||
+          !player?.connected ||
           !player.alive ||
+          player.team < 0 ||
           !clue ||
           !isClueInRange(clue, player.x, player.z)
         ) {
           return;
         }
 
-        const team = this.state.teams.get(String(player.team));
+        const team = this.ensureTeam(player.team);
 
-        if (team && !team.discoveredClues.includes(payload.clueId)) {
+        if (!team.discoveredClues.includes(payload.clueId)) {
           team.discoveredClues.push(payload.clueId);
         }
 
-        this.triggerClueEvent(player, payload.clueId);
+        const event = GAME_EVENT_BY_CLUE.get(payload.clueId);
+
+        if (event && !this.state.eventLog.includes(event.id)) {
+          this.state.eventLog.push(event.id);
+        }
       },
     ),
     [CLIENT_MESSAGES.HUB_INTERACT]: validate(
       hubInteractSchema,
       (client: Client, payload: HubInteractPayload) => {
-        if (this.state.phase !== MATCH_PHASES.PLAYING) {
-          return;
-        }
-
         const player = this.state.players.get(client.sessionId);
         const interactable = HUB_INTERACTABLE_BY_ID.get(payload.interactableId);
 
         if (
-          !player ||
-          !player.connected ||
+          !MANSION_PHASES.has(this.state.phase) ||
+          !player?.connected ||
           !player.alive ||
           !interactable ||
           !isHubInteractableInRange(interactable, player.x, player.z)
@@ -153,14 +210,15 @@ export class MatchRoom extends Room {
           return;
         }
 
-        const team = this.state.teams.get(String(player.team));
-        const panel = buildHubPanelPayload(
-          interactable,
-          team?.discoveredClues ?? [],
-          this.state.eventLog.length,
+        const team = player.team >= 0 ? this.state.teams.get(String(player.team)) : undefined;
+        client.send(
+          SERVER_MESSAGES.HUB_PANEL,
+          buildHubPanelPayload(
+            interactable,
+            team?.discoveredClues ?? [],
+            this.state.eventLog.length,
+          ),
         );
-
-        client.send(SERVER_MESSAGES.HUB_PANEL, panel);
       },
     ),
     [CLIENT_MESSAGES.DOOR_INTERACT]: validate(
@@ -170,9 +228,9 @@ export class MatchRoom extends Room {
         const door = DOOR_BY_ID.get(payload.doorId);
 
         if (
-          !player ||
-          !player.connected ||
+          !player?.connected ||
           !player.alive ||
+          player.arena !== "" ||
           !door ||
           this.state.openDoors.includes(payload.doorId) ||
           !isDoorInRange(door, player.x, player.z)
@@ -191,194 +249,120 @@ export class MatchRoom extends Room {
           return;
         }
 
-        const player = this.state.players.get(client.sessionId);
+        const contestant = this.director.contestants.get(client.sessionId);
 
-        if (!player?.connected || !player.alive) {
-          return;
+        if (contestant?.alive && contestant.arena === "") {
+          contestant.x = payload.x;
+          contestant.z = payload.z;
         }
-
-        player.x = payload.x;
-        player.z = payload.z;
       },
     ),
-    "match:start": validate(emptyPayloadSchema, (client: Client) => {
-      this.flow.start(client.sessionId);
-    }),
-    "match:vote": validate(matchVoteSchema, (client: Client, vote: MatchVote) => {
-      this.flow.vote(client.sessionId, vote.gameId);
-    }),
-    "match:press": validate(emptyPayloadSchema, (client: Client) => {
-      this.flow.press(client.sessionId);
-    }),
   };
 
   override onCreate(): void {
-    this.flow = new MatchFlow(this.roomId, { timings: scaledTimings() });
+    this.seatReservationTimeout = 60;
+    this.director = new MatchDirector(this.roomId, {
+      timings: scaledTimings(),
+      mansionObstacles: () => getActiveMansionObstacles([...this.state.openDoors]),
+      spawnInMansion: process.env.SPAWN_IN_MANSION === "1",
+      chooseGame: forcedGame(),
+    });
     this.state.matchId = this.roomId;
-    storeMatchResult(this.flow.result);
+    this.state.openDoors.push(FRONT_DOOR_ID);
+    storeMatchResult(this.director.results);
     this.setFixedTimestep((context) => this.step(context.dt), TICK_RATE);
   }
 
   override onJoin(client: Client, options: unknown): void {
     const parsed = joinOptionsSchema.safeParse(options);
     const name = parsed.success ? parsed.data.name : DEFAULT_PLAYER_NAME;
-    const index = this.state.players.size;
-    const spawn = islandSpawnPoint(index);
 
-    const player = new PlayerState();
-    player.name = name;
-    player.x = spawn.x;
-    player.z = spawn.z;
-    player.team = assignTeam(index);
-
-    const flowPlayer = this.flow.addPlayer(client.sessionId, name);
-    player.flowStatus = flowPlayer.status;
-    player.flowTeam = flowPlayer.team;
-
-    this.state.players.set(client.sessionId, player);
-    this.ensureTeam(player.team);
-    this.lastInputs.set(client.sessionId, { seq: 0, moveX: 0, moveZ: 0, yaw: 0 });
-    this.updateLobby();
-    this.updateSpectators();
+    this.director.addHuman(client.sessionId, name);
+    this.syncState();
   }
 
   override onDrop(client: Client, _code: CloseCode): void {
-    const player = this.state.players.get(client.sessionId);
-
-    if (player) {
-      player.connected = false;
-    }
-
+    this.director.setConnected(client.sessionId, false);
     this.allowReconnection(client, 30);
-    this.updateLobby();
-    this.updateSpectators();
+    this.syncState();
   }
 
   override onReconnect(client: Client): void {
-    const player = this.state.players.get(client.sessionId);
-
-    if (player) {
-      player.connected = true;
-    }
-
-    this.updateLobby();
-    this.updateSpectators();
+    this.director.setConnected(client.sessionId, true);
+    this.syncState();
   }
 
   override onLeave(client: Client, _code: CloseCode): void {
-    this.state.players.delete(client.sessionId);
-    this.lastInputs.delete(client.sessionId);
     this.lastSequences.delete(client.sessionId);
-    this.flow.removePlayer(client.sessionId);
-    this.syncFlow();
-    this.resetLobby();
+    this.director.removePlayer(client.sessionId);
+    this.syncState();
   }
 
   override onDispose(): void {
-    this.lastInputs.clear();
     this.lastSequences.clear();
     this.doorCloseTimers.clear();
   }
 
-  private ensureTeam(team: number): void {
+  private ensureTeam(team: number): TeamState {
     const key = String(team);
+    let entry = this.state.teams.get(key);
 
-    if (!this.state.teams.has(key)) {
-      this.state.teams.set(key, new TeamState());
+    if (!entry) {
+      entry = new TeamState();
+      this.state.teams.set(key, entry);
     }
+
+    return entry;
   }
 
-  private resetLobby(): void {
-    let index = 0;
+  private step(dt: number): void {
+    this.updateDoorTimers(dt);
+    this.director.tick(dt);
+    this.syncState();
 
-    this.state.teams.clear();
-    this.state.eventLog.clear();
-    this.state.openDoors.clear();
-    this.lastInputs.clear();
-    this.lastSequences.clear();
-    this.doorCloseTimers.clear();
-
-    for (const [sessionId, player] of this.state.players) {
-      player.team = assignTeam(index);
-      player.ready = false;
-      player.alive = true;
-      player.spectating = false;
-      player.spectatorTarget = "";
-      player.deathCause = "";
-      this.ensureTeam(player.team);
-      this.lastInputs.set(sessionId, { seq: 0, moveX: 0, moveZ: 0, yaw: 0 });
-      index += 1;
+    for (const fx of this.director.drainFx()) {
+      this.broadcast(SERVER_MESSAGES.MATCH_FX, fx);
     }
 
-    this.state.phase = MATCH_PHASES.WAITING;
-    this.state.countdown = 0;
-    this.updateSpectators();
-  }
+    const results = this.director.latestResults;
 
-  private updateLobby(): void {
-    if (this.state.phase === MATCH_PHASES.PLAYING) {
-      return;
+    if (this.state.phase === MATCH_PHASES.FINAL && results && !this.resultsSent) {
+      this.resultsSent = true;
+      storeMatchResult(results);
+      this.broadcast(SERVER_MESSAGES.MATCH_RESULTS, results);
     }
 
-    if (canStartMatch([...this.state.players.values()])) {
-      if (this.state.phase !== MATCH_PHASES.COUNTDOWN) {
-        this.state.phase = MATCH_PHASES.COUNTDOWN;
-        this.state.countdown = COUNTDOWN_SECONDS;
+    if (this.lastPhase !== this.state.phase) {
+      if (this.lastPhase === MATCH_PHASES.LOBBY && !this.locked) {
+        void this.lock();
       }
 
-      return;
-    }
+      if (this.state.phase === MATCH_PHASES.LOBBY) {
+        this.resultsSent = false;
+        this.state.eventLog.clear();
+        this.state.teams.clear();
 
-    if (this.state.phase === MATCH_PHASES.COUNTDOWN) {
-      this.state.phase = MATCH_PHASES.WAITING;
-      this.state.countdown = 0;
-    }
-  }
-
-  private updateSpectators(): void {
-    for (const [sessionId, player] of this.state.players) {
-      if (player.alive) {
-        player.spectating = false;
-        player.spectatorTarget = "";
-        continue;
+        if (this.locked) {
+          void this.unlock();
+        }
       }
 
-      player.spectating = true;
-      player.spectatorTarget = chooseSpectatorTarget(this.state.players, sessionId);
-    }
-  }
-
-  private triggerClueEvent(player: PlayerState, clueId: string): void {
-    const event = GAME_EVENT_BY_CLUE.get(clueId);
-
-    if (!event || [...this.state.eventLog].includes(event.id)) {
-      return;
-    }
-
-    this.state.eventLog.push(event.id);
-
-    if (event.fatal && player.alive) {
-      player.alive = false;
-      player.deathCause = event.id;
-      this.updateSpectators();
+      this.lastPhase = this.state.phase;
     }
   }
 
   private updateDoorTimers(dt: number): void {
     for (const [doorId, remaining] of this.doorCloseTimers) {
-      if (!this.state.openDoors.includes(doorId)) {
-        this.doorCloseTimers.delete(doorId);
-        continue;
-      }
-
       const door = DOOR_BY_ID.get(doorId);
 
-      if (!door) {
+      if (!door || doorId === FRONT_DOOR_ID || !this.state.openDoors.includes(doorId)) {
         this.doorCloseTimers.delete(doorId);
         continue;
       }
-      const occupied = [...this.state.players.values()].some(
-        (player) => player.connected && player.alive && isPlayerInDoorway(door, player.x, player.z),
+
+      const occupied = [...this.director.contestants.values()].some(
+        (player) =>
+          player.alive && player.arena === "" && isPlayerInDoorway(door, player.x, player.z),
       );
 
       if (occupied) {
@@ -403,95 +387,71 @@ export class MatchRoom extends Room {
     }
   }
 
-  private step(dt: number): void {
-    this.flow.update(dt);
-    this.syncFlow();
-
-    this.moveAndGather(dt);
-
-    if (this.state.phase === MATCH_PHASES.COUNTDOWN) {
-      this.state.countdown = Math.max(0, this.state.countdown - dt);
-
-      if (this.state.countdown === 0) {
-        this.state.phase = MATCH_PHASES.PLAYING;
-        this.startFlow();
-      }
-    }
-  }
-
-  private startFlow(): void {
-    for (const [sessionId, player] of this.state.players) {
-      if (player.connected && this.flow.start(sessionId)) {
-        return;
-      }
-    }
-  }
-
-  private moveAndGather(dt: number): void {
-    this.updateDoorTimers(dt);
-
-    const obstacles = getActiveMansionObstacles([...this.state.openDoors]);
-
-    for (const [sessionId, player] of this.state.players) {
-      if (!player.connected || !player.alive) {
-        continue;
-      }
-
-      const input = this.lastInputs.get(sessionId);
-
-      if (!input) {
-        continue;
-      }
-
-      applyMovement(player, input, PLAYER_SPEED, dt, ROOM_BOUNDS, obstacles);
-      player.rotation = input.yaw;
-
-      if (this.state.phase !== MATCH_PHASES.PLAYING) {
-        const inside = isInStartRoom(player.x, player.z);
-
-        if (player.ready !== inside) {
-          player.ready = inside;
-          this.updateLobby();
-        }
-      }
-    }
-  }
-
-  private syncFlow(): void {
-    const flow = this.flow;
+  private syncState(): void {
+    const director = this.director;
     const state = this.state;
-    const counts = flow.voteCounts;
 
-    state.flowPhase = flow.phase;
-    state.flowSeconds = Math.min(255, Math.ceil(flow.timeLeft));
-    state.round = flow.round;
-    state.gameId = flow.gameId;
-    state.scoreA = flow.scores[0];
-    state.scoreB = flow.scores[1];
-    state.winnerTeam = flow.winnerTeam;
-    state.winnerName = flow.result.winner?.name ?? "";
+    state.phase = director.phase;
+    state.timer = director.timer;
+    state.phaseDuration = director.phaseDuration;
+    state.round = director.round;
+    state.hostId = director.hostId;
+    state.fillTeams = director.fillTeams;
+    state.gameId = director.gameId;
+    state.skips = director.skips;
+    state.humans = director.humans.length;
+    state.winnerTeam = director.winnerTeam;
+    replaceArray(state.playedGames, director.playedGames);
+    replaceArray(state.voteOptions, director.voteOptions);
+    replaceArray(state.voteCounts, director.voteCounts);
 
-    if (!sameValues(state.voteOptions, flow.voteOptions)) {
-      state.voteOptions.clear();
-      state.voteOptions.push(...flow.voteOptions);
-    }
+    const sync = director.sync;
+    state.game.tag = sync.tag;
+    state.game.cue = sync.cue;
+    state.game.a = sync.a;
+    state.game.b = sync.b;
+    state.game.c = sync.c;
+    state.game.n = sync.n;
+    replaceArray(state.game.tiles, sync.tiles);
 
-    if (!sameValues(state.voteCounts, counts)) {
-      state.voteCounts.clear();
-      state.voteCounts.push(...counts);
-    }
-
-    for (const [sessionId, player] of state.players) {
-      const flowPlayer = flow.players.get(sessionId);
-
-      if (flowPlayer) {
-        player.flowStatus = flowPlayer.status;
-        player.flowTeam = flowPlayer.team;
+    for (const key of [...state.players.keys()]) {
+      if (!director.contestants.has(key)) {
+        state.players.delete(key);
       }
     }
 
-    if (flow.phase === "ENDED" && !this.locked) {
-      void this.lock();
+    for (const [id, contestant] of director.contestants) {
+      let player = state.players.get(id);
+
+      if (!player) {
+        player = new PlayerState();
+        state.players.set(id, player);
+      }
+
+      player.x = contestant.x;
+      player.y = contestant.y;
+      player.z = contestant.z;
+      player.rotation = contestant.rotation;
+      player.name = contestant.name;
+      player.slot = contestant.slot;
+      player.connected = contestant.connected || contestant.bot;
+      player.team = contestant.team;
+      player.ready = contestant.ready;
+      player.bot = contestant.bot;
+      player.alive = contestant.alive;
+      player.downed = contestant.downed;
+      player.carrying = contestant.carrying;
+      player.safe = contestant.safe;
+      player.spectating = !contestant.alive;
+      player.spectatorTarget = director.spectatorTargets.get(id) ?? "";
+      player.deathCause = contestant.deathCause;
+      player.arena = contestant.arena;
+      player.score = Math.min(65535, Math.round(contestant.score));
+      player.roundScore = Math.min(65535, Math.round(contestant.roundScore));
+
+      if (contestant.team >= 0) {
+        this.ensureTeam(contestant.team);
+      }
     }
   }
 }

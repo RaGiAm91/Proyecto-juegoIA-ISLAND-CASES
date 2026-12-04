@@ -1,6 +1,7 @@
 export * from "./clues.js";
 export * from "./doors.js";
 export * from "./events.js";
+export * from "./games.js";
 export * from "./hub.js";
 export * from "./island.js";
 export * from "./lobby.js";

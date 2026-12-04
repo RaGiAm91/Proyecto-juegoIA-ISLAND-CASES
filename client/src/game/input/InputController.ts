@@ -2,24 +2,26 @@ import type { MovementAxes } from "@island-cases/shared";
 
 type InputChangeHandler = () => void;
 
+const EDGE_KEYS = new Set(["KeyE", "KeyQ", "KeyF", "Escape", "Space", "Tab"]);
+
 export class InputController {
   private readonly keys = new Set<string>();
-  private interactRequested = false;
-  private cancelRequested = false;
+  private readonly pressed = new Set<string>();
+  enabled = true;
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     if (this.isTextTarget(event.target)) {
       return;
     }
 
-    this.keys.add(event.code);
-
-    if (event.code === "KeyE" && !event.repeat) {
-      this.interactRequested = true;
+    if (event.code === "Space" || event.code === "Tab") {
+      event.preventDefault();
     }
 
-    if (event.code === "Escape" && !event.repeat) {
-      this.cancelRequested = true;
+    this.keys.add(event.code);
+
+    if (EDGE_KEYS.has(event.code) && !event.repeat) {
+      this.pressed.add(event.code);
     }
 
     this.onChange?.();
@@ -32,8 +34,7 @@ export class InputController {
 
   private readonly onBlur = (): void => {
     this.keys.clear();
-    this.interactRequested = false;
-    this.cancelRequested = false;
+    this.pressed.clear();
     this.onChange?.();
   };
 
@@ -43,23 +44,39 @@ export class InputController {
     window.addEventListener("blur", this.onBlur);
   }
 
-  consumeInteract(): boolean {
-    const requested = this.interactRequested;
-    this.interactRequested = false;
+  consume(code: string): boolean {
+    const requested = this.pressed.has(code);
+    this.pressed.delete(code);
     return requested;
+  }
+
+  consumeInteract(): boolean {
+    return this.consume("KeyE");
   }
 
   consumeCancel(): boolean {
-    const requested = this.cancelRequested;
-    this.cancelRequested = false;
-    return requested;
+    return this.consume("Escape");
+  }
+
+  isDown(code: string): boolean {
+    return this.enabled && this.keys.has(code);
+  }
+
+  get jumpHeld(): boolean {
+    return this.isDown("Space");
   }
 
   getAxes(): MovementAxes {
-    const moveX = Number(this.keys.has("KeyD")) - Number(this.keys.has("KeyA"));
-    const moveZ = Number(this.keys.has("KeyW")) - Number(this.keys.has("KeyS"));
+    if (!this.enabled) {
+      return { moveX: 0, moveZ: 0 };
+    }
 
-    return { moveX, moveZ };
+    const right = Number(this.keys.has("KeyD") || this.keys.has("ArrowRight"));
+    const left = Number(this.keys.has("KeyA") || this.keys.has("ArrowLeft"));
+    const forward = Number(this.keys.has("KeyW") || this.keys.has("ArrowUp"));
+    const back = Number(this.keys.has("KeyS") || this.keys.has("ArrowDown"));
+
+    return { moveX: right - left, moveZ: forward - back };
   }
 
   dispose(): void {
@@ -67,8 +84,7 @@ export class InputController {
     window.removeEventListener("keyup", this.onKeyUp);
     window.removeEventListener("blur", this.onBlur);
     this.keys.clear();
-    this.interactRequested = false;
-    this.cancelRequested = false;
+    this.pressed.clear();
   }
 
   private isTextTarget(target: EventTarget | null): boolean {

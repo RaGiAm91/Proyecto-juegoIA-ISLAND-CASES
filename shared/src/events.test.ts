@@ -19,9 +19,9 @@ describe("GAME_EVENTS", () => {
     }
   });
 
-  it("resolves the fatal guest-book event", () => {
+  it("resolves the guest-book event without killing anyone in the safe hall", () => {
     expect(getEventForClue("guest-book")?.id).toBe("firma-sangrienta");
-    expect(getEventForClue("guest-book")?.fatal).toBe(true);
+    expect(GAME_EVENTS.some((event) => event.fatal)).toBe(false);
     expect(getEventForClue("desconocida")).toBeNull();
   });
 });

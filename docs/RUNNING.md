@@ -14,18 +14,14 @@ npm run dev
 
 ## Prueba de dos jugadores
 
-1. Abrir http://localhost:5173 en dos pestañas o navegadores.
-2. Entrar con nombres distintos.
-3. Comprobar que aparecen en el mismo equipo del lobby.
-4. Pulsar «Listo» en ambos navegadores y comprobar la cuenta atrás de 3 segundos.
-5. Comprobar que ambos personajes aparecen y se mueven al pasar a `PLAYING`.
-6. Comprobar que la cámara sigue al jugador local y que el personaje remoto se interpola.
-7. Acercarse al libro de visitas junto a la entrada y comprobar que aparece el aviso `E`.
-8. Pulsar `E` y comprobar que la pista aparece en el expediente de ambos navegadores y que su marcador 3D desaparece.
-9. Comprobar que el evento «Firma sangrienta» aparece en el HUD de ambos navegadores.
-10. Comprobar que el investigador que registró el libro de visitas muere, ve «HAS MUERTO» y no puede volver a moverse ni registrar pistas.
-11. Comprobar que la cámara del investigador muerto sigue a su compañero y que el nombre del objetivo aparece en la superposición.
-12. Comprobar que el compañero sigue jugando y conserva la pista registrada en su expediente.
+1. Abrir http://localhost:5173 en dos pestañas o navegadores y entrar con nombres distintos.
+2. Comprobar que ambos aparecen en la misma pareja del lobby.
+3. El anfitrión baja las parejas a 2, ambos pulsan «Estoy listo» y el anfitrión pulsa «Empezar partida».
+4. En la llegada a la isla, entrar por el pórtico «BLACKWOOD» hasta el vestíbulo.
+5. Escuchar o saltar (Enter) la explicación del anfitrión.
+6. Votar una sala con 1–6 y comprobar el recuento en directo.
+7. Jugar la sala; al caer, comprobar la pantalla de eliminado y la cámara de espectador (Q/E/F).
+8. Comprobar la pantalla final con la pareja ganadora y «Jugar otra vez».
 
 La misma prueba está automatizada con Playwright:
 
@@ -34,7 +30,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Playwright arranca ambos servicios, abre dos contextos aislados y comprueba el emparejamiento, la cuenta atrás, el registro de una pista, el evento mortal, la sincronización de movimiento, la ausencia de respawn y la cámara de espectador.
+Playwright arranca ambos servicios con `MATCH_TIME_SCALE=0.3` y `FORCE_GAME=red-light`, abre dos contextos aislados y recorre lobby, explicación, votación, sala, muerte, espectador, pantalla final y vuelta al lobby.
 
 ## LAN
 
@@ -57,7 +53,8 @@ npm run build
 npm start
 ```
 
-El servidor sirve la API y Colyseus. Para servir el cliente compilado hace falta añadir el estático de `client/dist` al servidor o usar un proxy local; se hará en la fase de despliegue.
+El servidor sirve en http://localhost:2567 la API, Colyseus y el cliente compilado de `client/dist`. En LAN,
+los demás abren `http://IP_DEL_SERVIDOR:2567`.
 
 ## Túnel público temporal
 

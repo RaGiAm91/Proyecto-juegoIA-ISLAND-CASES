@@ -11,9 +11,9 @@ export const GAME_EVENTS: readonly GameEventDefinition[] = [
     id: "firma-sangrienta",
     title: "Firma sangrienta",
     detail:
-      "El libro de visitas se cierra de golpe. La última firma empieza a sangrar y la puerta del salón se condena.",
+      "El libro de visitas se cierra de golpe. La última firma empieza a sangrar: es tu nombre.",
     triggerClueId: "guest-book",
-    fatal: true,
+    fatal: false,
   },
   {
     id: "carta-sin-remitente",

@@ -2168,8 +2168,10 @@ export function buildTestRoom(scene: Scene): RoomDetailController {
   };
 
   for (const [x, z] of [
-    [-6, -28],
-    [-6, -15],
+    [-8.1, -28],
+    [-3.9, -28],
+    [-8.1, -16],
+    [-3.9, -16],
     [-14, -19],
     [8, -19],
     [0, 16],

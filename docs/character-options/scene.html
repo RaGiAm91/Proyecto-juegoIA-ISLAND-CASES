@@ -1,0 +1,398 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #050507;
+        font-family: Georgia, serif;
+        color: #efe6d2;
+      }
+      #wrap {
+        position: relative;
+        width: 1800px;
+        height: 1140px;
+      }
+      canvas {
+        position: absolute;
+        left: 0;
+        top: 0;
+      }
+      .t {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 14px;
+        text-align: center;
+        font-size: 30px;
+        letter-spacing: 0.18em;
+      }
+      .t small {
+        display: block;
+        font-size: 14px;
+        letter-spacing: 0.1em;
+        color: #9c927f;
+        margin-top: 6px;
+      }
+      .lab {
+        position: absolute;
+        width: 600px;
+        text-align: center;
+      }
+      .lab b {
+        display: inline-block;
+        font-size: 44px;
+        color: #d4af37;
+        border: 2px solid #d4af37;
+        border-radius: 50%;
+        width: 62px;
+        height: 62px;
+        line-height: 62px;
+        margin-bottom: 6px;
+      }
+      .lab div {
+        font-size: 22px;
+        letter-spacing: 0.08em;
+      }
+      .lab span {
+        display: block;
+        font-size: 13px;
+        color: #a89f8c;
+        margin-top: 4px;
+      }
+      .row {
+        position: absolute;
+        left: 14px;
+        font-size: 13px;
+        letter-spacing: 0.2em;
+        color: #9c927f;
+        writing-mode: vertical-rl;
+        transform: rotate(180deg);
+      }
+      .sep {
+        position: absolute;
+        top: 110px;
+        bottom: 20px;
+        width: 1px;
+        background: #2a2620;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="wrap">
+      <div class="t">
+        ISLAND CASES · PROPUESTAS DE PERSONAJE<small
+          >Maquetas sobre el modelo actual · luz, niebla y tono de la mansión · fila inferior: dos
+          parejas a 16 m</small
+        >
+      </div>
+      <div class="lab" style="left: 0; top: 96px">
+        <b>A</b>
+        <div>Semirrealista sobrio</div>
+        <span>Traje oscuro · corbata y forro en color de pareja</span>
+      </div>
+      <div class="lab" style="left: 600px; top: 96px">
+        <b>B</b>
+        <div>Maniquí sin rostro</div>
+        <span>Porcelana mate · contorno y anillo luminoso de pareja</span>
+      </div>
+      <div class="lab" style="left: 1200px; top: 96px">
+        <b>C</b>
+        <div>Máscara y uniforme</div>
+        <span
+          >Máscara de porcelana · brazalete de pareja · número a la espalda en color de pareja</span
+        >
+      </div>
+      <div class="row" style="top: 300px">PRIMER PLANO</div>
+      <div class="row" style="top: 830px">A DISTANCIA</div>
+      <div class="sep" style="left: 600px"></div>
+      <div class="sep" style="left: 1200px"></div>
+    </div>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+        }
+      }
+    </script>
+    <script type="module">
+      import * as THREE from "three";
+      import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+      import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
+
+      const W = 1800,
+        H = 1140,
+        TOP = 190,
+        MID = 760;
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(W, H);
+      renderer.setScissorTest(true);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      document.getElementById("wrap").prepend(renderer.domElement);
+
+      const TEAMS = ["#D8485A", "#4F86E8", "#D4AF37"];
+      const gltf = await new GLTFLoader().loadAsync("business-man.glb");
+      const box = new THREE.Box3().setFromObject(gltf.scene);
+      const SCALE = 1.8 / (box.max.y - box.min.y);
+      const clip = (n) => gltf.animations.find((a) => a.name.endsWith("|" + n));
+
+      function rim(mat, color, power = 2.2, strength = 1.6) {
+        mat.onBeforeCompile = (s) => {
+          s.uniforms.rimColor = { value: new THREE.Color(color) };
+          s.fragmentShader =
+            "uniform vec3 rimColor;\n" +
+            s.fragmentShader.replace(
+              "#include <emissivemap_fragment>",
+              `#include <emissivemap_fragment>
+       float rimF = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), ${power.toFixed(1)});
+       totalEmissiveRadiance += rimColor * rimF * ${strength.toFixed(1)};`,
+            );
+        };
+        return mat;
+      }
+
+      function styleA(name, team) {
+        const t = new THREE.Color(team);
+        const suit = new THREE.Color("#1c1d22").lerp(t, 0.06);
+        const m = {
+          Suit: { color: suit, roughness: 0.78 },
+          Black: { color: "#0e0e10", roughness: 0.6 },
+          White: { color: "#cfc9bd", roughness: 0.7 },
+          Tie: { color: team, roughness: 0.5, emissive: team, emissiveIntensity: 0.35 },
+          Skin: { color: "#b98f74", roughness: 0.62 },
+          Hair: { color: "#1b1512", roughness: 0.7 },
+          Eyebrows: { color: "#1b1512", roughness: 0.7 },
+          Eye: { color: "#101010", roughness: 0.3 },
+        }[name];
+        return new THREE.MeshStandardMaterial(m);
+      }
+      function styleB(name, team) {
+        const dark = name === "Eye" || name === "Eyebrows";
+        return rim(
+          new THREE.MeshStandardMaterial({
+            color: dark ? "#cfcac1" : "#d9d5cc",
+            roughness: 0.42,
+            metalness: 0,
+          }),
+          team,
+          2.0,
+          2.4,
+        );
+      }
+      function styleC(name, team) {
+        const m = {
+          Suit: "#17181c",
+          Black: "#0b0b0d",
+          White: "#17181c",
+          Tie: "#17181c",
+          Skin: "#a98670",
+          Hair: "#0b0b0d",
+          Eyebrows: "#0b0b0d",
+          Eye: "#0b0b0d",
+        }[name];
+        return new THREE.MeshStandardMaterial({ color: m, roughness: 0.85 });
+      }
+      const STYLES = { A: styleA, B: styleB, C: styleC };
+
+      function numberTexture(n, team) {
+        const c = document.createElement("canvas");
+        c.width = c.height = 256;
+        const g = c.getContext("2d");
+        g.fillStyle = "#17181c";
+        g.fillRect(0, 0, 256, 256);
+        g.fillStyle = team;
+        g.font = "bold 150px Georgia";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(String(n).padStart(2, "0"), 128, 140);
+        const t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        return t;
+      }
+
+      function makeRoom() {
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color("#030405");
+        scene.fog = new THREE.FogExp2("#0B0B0D", 0.035);
+        scene.add(new THREE.HemisphereLight("#C9D4E0", "#241B17", 1.1));
+        const key = new THREE.SpotLight("#FFD9A0", 260, 30, 0.75, 0.6, 1.6);
+        key.position.set(2.5, 9, 6);
+        key.castShadow = true;
+        key.shadow.mapSize.set(1024, 1024);
+        scene.add(key);
+        scene.add(key.target);
+        const fill = new THREE.PointLight("#E3C6FF", 10, 22);
+        fill.position.set(-6, 6, -4);
+        scene.add(fill);
+        const floorMat = new THREE.MeshStandardMaterial({
+          color: "#1C1820",
+          roughness: 0.35,
+          metalness: 0.2,
+        });
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.receiveShadow = true;
+        scene.add(floor);
+        for (let i = -6; i <= 6; i++) {
+          const line = new THREE.Mesh(
+            new THREE.BoxGeometry(80, 0.005, 0.03),
+            new THREE.MeshStandardMaterial({ color: "#3a2f22" }),
+          );
+          line.position.set(0, 0.003, i * 2.4);
+          scene.add(line);
+        }
+        return scene;
+      }
+
+      function addCharacter(scene, style, team, x, z, yaw, anim, t, number) {
+        const root = SkeletonUtils.clone(gltf.scene);
+        root.scale.setScalar(SCALE);
+        root.position.set(x, 0, z);
+        root.rotation.y = yaw;
+        root.traverse((o) => {
+          if (o.isMesh) {
+            o.castShadow = true;
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            const next = mats.map((m) => STYLES[style](m.name, team));
+            o.material = Array.isArray(o.material) ? next : next[0];
+          }
+        });
+        scene.add(root);
+        const mixer = new THREE.AnimationMixer(root);
+        mixer.clipAction(clip(anim)).play();
+        mixer.setTime(t);
+        root.updateMatrixWorld(true);
+        const bone = (n) => {
+          let b;
+          root.traverse((o) => {
+            if (o.name === n || o.name === n.replace(".", "")) b = o;
+          });
+          return b.getWorldPosition(new THREE.Vector3());
+        };
+        const fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+
+        if (style === "B") {
+          const ring = new THREE.Mesh(
+            new THREE.RingGeometry(0.42, 0.52, 48),
+            new THREE.MeshBasicMaterial({
+              color: team,
+              transparent: true,
+              opacity: 0.85,
+              side: THREE.DoubleSide,
+            }),
+          );
+          ring.rotation.x = -Math.PI / 2;
+          ring.position.set(x, 0.01, z);
+          scene.add(ring);
+          const glow = new THREE.PointLight(team, 2.5, 3);
+          glow.position.set(x, 1.0, z);
+          scene.add(glow);
+        }
+        if (style === "C") {
+          const head = bone("Head"),
+            top = bone("Head_end");
+          const len = head.distanceTo(top);
+          const mask = new THREE.Mesh(
+            new THREE.SphereGeometry(1, 32, 24, 0, Math.PI * 2, 0, Math.PI),
+            new THREE.MeshStandardMaterial({ color: "#ece6da", roughness: 0.25, metalness: 0.05 }),
+          );
+          const center = head
+            .clone()
+            .lerp(top, 0.5)
+            .addScaledVector(fwd, len * 0.42);
+          mask.position.copy(center);
+          mask.scale.set(len * 0.5, len * 0.62, len * 0.32);
+          mask.rotation.y = yaw;
+          mask.castShadow = true;
+          scene.add(mask);
+          for (const side of [-1, 1]) {
+            const eye = new THREE.Mesh(
+              new THREE.BoxGeometry(len * 0.2, len * 0.06, 0.02),
+              new THREE.MeshBasicMaterial({ color: "#050505" }),
+            );
+            const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+            eye.position
+              .copy(center)
+              .addScaledVector(right, side * len * 0.2)
+              .addScaledVector(fwd, len * 0.31);
+            eye.position.y += len * 0.08;
+            eye.rotation.y = yaw;
+            scene.add(eye);
+          }
+          for (const arm of ["L", "R"]) {
+            const a = bone("UpperArm." + arm),
+              b = bone("LowerArm." + arm);
+            const mid = a.clone().lerp(b, 0.45);
+            const dir = b.clone().sub(a).normalize();
+            const band = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.075, 0.075, 0.12, 24, 1, true),
+              new THREE.MeshStandardMaterial({
+                color: team,
+                emissive: team,
+                emissiveIntensity: 0.9,
+                side: THREE.DoubleSide,
+              }),
+            );
+            band.position.copy(mid);
+            band.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+            scene.add(band);
+          }
+          const chest = bone("Chest");
+          const plate = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.3, 0.3),
+            new THREE.MeshStandardMaterial({
+              map: numberTexture(number, team),
+              emissive: "#ffffff",
+              emissiveMap: numberTexture(number, team),
+              emissiveIntensity: 0.5,
+              roughness: 0.8,
+            }),
+          );
+          plate.position.copy(chest).addScaledVector(fwd, -0.15);
+          plate.position.y += 0.05;
+          plate.rotation.y = yaw + Math.PI;
+          scene.add(plate);
+        }
+        return root;
+      }
+
+      const panels = [];
+      ["A", "B", "C"].forEach((style, i) => {
+        const close = makeRoom();
+        addCharacter(close, style, TEAMS[0], -0.55, 0, 0.35, "Idle", 0.6, 7);
+        addCharacter(close, style, TEAMS[0], 0.65, -0.3, Math.PI - 0.5, "Idle", 1.4, 12);
+        const cam1 = new THREE.PerspectiveCamera(30, 600 / (MID - TOP), 0.1, 100);
+        cam1.position.set(0.4, 1.55, 5.2);
+        cam1.lookAt(0.05, 1.0, 0);
+        panels.push({ scene: close, cam: cam1, x: i * 600, y: TOP, w: 600, h: MID - TOP });
+
+        const far = makeRoom();
+        addCharacter(far, style, TEAMS[0], -2.6, 0, 0.6, "Walk", 0.2, 3);
+        addCharacter(far, style, TEAMS[0], -1.6, 0.4, Math.PI - 0.4, "Walk", 0.7, 4);
+        addCharacter(far, style, TEAMS[1], 1.4, -0.3, -0.7, "Walk", 0.4, 9);
+        addCharacter(far, style, TEAMS[1], 2.5, 0.3, Math.PI + 0.6, "Walk", 0.9, 10);
+        const cam2 = new THREE.PerspectiveCamera(30, 600 / (H - MID - 10), 0.1, 120);
+        cam2.position.set(0, 5.5, 15.5);
+        cam2.lookAt(0, 0.9, 0);
+        panels.push({ scene: far, cam: cam2, x: i * 600, y: MID + 10, w: 600, h: H - MID - 10 });
+      });
+
+      renderer.setClearColor("#050507");
+      renderer.setScissor(0, 0, W, H);
+      renderer.clear();
+      for (const p of panels) {
+        const y = H - p.y - p.h;
+        renderer.setViewport(p.x + 4, y, p.w - 8, p.h);
+        renderer.setScissor(p.x + 4, y, p.w - 8, p.h);
+        renderer.render(p.scene, p.cam);
+      }
+      window.__ready = true;
+    </script>
+  </body>
+</html>
