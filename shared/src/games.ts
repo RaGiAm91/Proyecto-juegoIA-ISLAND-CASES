@@ -55,11 +55,11 @@ export const GAME_INFO: Readonly<Record<GameId, GameInfo>> = {
     rules: [
       "Las baldosas rojas caen en segundos.",
       "Salta con ESPACIO para cruzar huecos.",
-      "Los anillos exteriores caen por turnos: acaba en el centro.",
+      "La sala acaba cuando cae casi la mitad o a los 90 s.",
     ],
-    teamRule: "Sobrevive hasta el final del tiempo.",
+    teamRule: "Sigue en pie cuando se cierre la sala.",
     accent: "#C9A45C",
-    durationSeconds: 150,
+    durationSeconds: 90,
   },
   "red-light": {
     id: "red-light",

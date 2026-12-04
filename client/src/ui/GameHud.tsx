@@ -40,16 +40,24 @@ function Objective({
 }
 
 function LastTile({ sync }: Props): React.JSX.Element {
+  const fallen = `Caídos ${sync.b}/${sync.c} · La sala se cierra al llegar a ${sync.c}`;
+
+  if (sync.tag === "cap") {
+    return (
+      <Objective
+        title="¡Basta! La sala se cierra"
+        detail={`Han caído ${sync.b} jugadores. Quien sigue en pie, avanza.`}
+        tone="danger"
+      />
+    );
+  }
+
   return sync.tag === "final" ? (
-    <Objective
-      title="Última plataforma"
-      detail={`Quedan ${sync.n} baldosas. Aguanta hasta el final.`}
-      tone="danger"
-    />
+    <Objective title="Última plataforma" detail={fallen} tone="danger" />
   ) : (
     <Objective
       title={`El anillo exterior cae en ${Math.ceil(sync.a)} s`}
-      detail={`${sync.n} baldosas en pie · Las que tiemblan van a caer · Espacio para saltar`}
+      detail={`${fallen} · Espacio para saltar`}
     />
   );
 }
