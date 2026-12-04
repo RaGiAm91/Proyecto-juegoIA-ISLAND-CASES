@@ -104,9 +104,13 @@
 }
 
 .ranking {
+  position: absolute;
+  top: 0;
+  left: calc(50% + 50vw - 284px);
   display: grid;
-  width: 300px;
+  width: 260px;
   gap: 4px;
+  animation: rise-in 0.4s var(--ease-out) both;
   margin: 0;
   padding: 10px 12px;
   border-radius: 12px;
@@ -117,13 +121,16 @@
 .ranking li {
   position: relative;
   display: grid;
-  grid-template-columns: 90px 1fr 34px;
+  grid-template-columns: 118px 1fr 28px;
   gap: 8px;
   align-items: center;
   font-size: 12px;
 }
 
 .ranking li span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--team);
   font-weight: 700;
   letter-spacing: 0.1em;

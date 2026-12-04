@@ -60,8 +60,8 @@
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 200px));
-  gap: 18px;
+  grid-template-columns: repeat(6, minmax(0, 190px));
+  gap: clamp(10px, 1.4vw, 18px);
   align-content: center;
   justify-content: center;
   width: min(1340px, 100%);
@@ -463,4 +463,37 @@ button.card:disabled {
 .dead {
   color: var(--blood);
   text-decoration: line-through;
+}
+
+@media (max-width: 1100px) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 210px));
+  }
+}
+
+@media (max-height: 860px) {
+  .vote {
+    gap: 12px;
+    padding-top: 84px;
+  }
+
+  .card {
+    min-height: min(290px, 34vh);
+    padding: 28px 12px 12px;
+  }
+
+  .suit {
+    font-size: 46px;
+  }
+}
+
+@media (max-height: 860px) and (max-width: 1100px) {
+  .card {
+    min-height: 0;
+    gap: 4px;
+  }
+
+  .suit {
+    font-size: 36px;
+  }
 }

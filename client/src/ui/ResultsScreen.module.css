@@ -289,3 +289,57 @@
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-height: 860px) {
+  .screen {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 12px;
+    overflow: hidden;
+    padding: 76px 28px 14px;
+  }
+
+  .hero {
+    gap: 6px;
+  }
+
+  .title {
+    font-size: clamp(36px, 8vh, 64px);
+  }
+
+  .winner {
+    padding: 8px 28px 6px;
+  }
+
+  .columns {
+    height: 100%;
+    min-height: 0;
+    align-items: stretch;
+  }
+
+  .columns > .panel,
+  .side {
+    min-height: 0;
+    overflow: auto;
+  }
+
+  .side {
+    align-content: start;
+  }
+
+  .ranking li {
+    padding: 6px 12px 4px;
+  }
+
+  .teamCell {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    align-items: baseline;
+  }
+
+  .actions {
+    position: static;
+    padding: 2px 0 0;
+    background: none;
+  }
+}
