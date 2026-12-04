@@ -17,6 +17,7 @@ export class BlackCardGame extends BaseGame {
   private stageTimer = 3;
   private wave = 0;
   private startCount = 0;
+  private readonly dealt = new Map<string, number>();
 
   constructor(scale: number) {
     super(GAME_INFO["black-card"].durationSeconds, scale);
@@ -165,7 +166,17 @@ export class BlackCardGame extends BaseGame {
     this.stageTimer = Math.max(10, 23 - this.wave * 3);
     const alive = ctx.alive();
     const holders = Math.max(1, Math.round(alive.length * 0.2));
-    const shuffled = [...alive].sort(() => ctx.rng() - 0.5);
+    const shuffled = [...alive];
+
+    for (let index = shuffled.length - 1; index > 0; index -= 1) {
+      const swap = Math.floor(ctx.rng() * (index + 1));
+      [shuffled[index], shuffled[swap]] = [
+        shuffled[swap] as Contestant,
+        shuffled[index] as Contestant,
+      ];
+    }
+
+    shuffled.sort((a, b) => (this.dealt.get(a.id) ?? 0) - (this.dealt.get(b.id) ?? 0));
     const chosenTeams = new Set<number>();
     let given = 0;
 
@@ -184,6 +195,7 @@ export class BlackCardGame extends BaseGame {
       }
 
       chosenTeams.add(player.team);
+      this.dealt.set(player.id, (this.dealt.get(player.id) ?? 0) + 1);
       player.carrying = true;
       given += 1;
     }
@@ -232,5 +244,6 @@ export class BlackCardGame extends BaseGame {
     ctx.sync.a = Math.max(0, this.stageTimer);
     ctx.sync.n = this.wave;
     ctx.sync.c = MAX_WAVES;
+    ctx.sync.b = ctx.time;
   }
 }

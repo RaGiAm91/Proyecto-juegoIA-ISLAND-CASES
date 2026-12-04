@@ -6,6 +6,7 @@ import {
 } from "@island-cases/shared";
 import { describe, expect, it } from "vitest";
 
+import { simulate } from "../tools/blackCardSim.js";
 import { lastTileFallCap } from "./games/lastTile.js";
 import { MatchDirector } from "./MatchDirector.js";
 
@@ -79,4 +80,16 @@ describe("La Última Baldosa cap", () => {
       expect(alive).toBeGreaterThan(0);
     });
   }
+});
+
+describe("La Carta Negra fairness", () => {
+  it("deals the card fairly and lets a rule follower survive most rounds", () => {
+    const runs = Array.from({ length: 24 }, (_, index) => simulate("human", index * 131 + 7));
+    const dealt = runs.reduce((sum, run) => sum + run.startsWithCard, 0);
+    const waves = runs.reduce((sum, run) => sum + run.waves, 0);
+    const survival = runs.filter((run) => run.survived).length / runs.length;
+
+    expect(dealt / waves).toBeLessThan(0.3);
+    expect(survival).toBeGreaterThanOrEqual(0.5);
+  });
 });

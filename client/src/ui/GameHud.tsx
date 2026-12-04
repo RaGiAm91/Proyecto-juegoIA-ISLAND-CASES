@@ -184,7 +184,18 @@ function Throne({ sync, snapshot, me }: Props): React.JSX.Element {
   );
 }
 
-function BlackCard({ sync, me }: Props): React.JSX.Element {
+const BLACK_CARD_HINT_SECONDS = 14;
+
+function BlackCardRules(): React.JSX.Element {
+  return (
+    <ol className={styles.rules} data-testid="black-card-rules">
+      <li>¿Llevas la carta? Corre y toca a un rival para pasársela.</li>
+      <li>¿No la llevas? Huye de quien la tenga: al acabar la mecha, arde quien la lleve.</li>
+    </ol>
+  );
+}
+
+function BlackCardObjective({ sync, me }: Props): React.JSX.Element {
   if (sync.tag !== "wave") {
     return (
       <Objective
@@ -205,6 +216,15 @@ function BlackCard({ sync, me }: Props): React.JSX.Element {
       title={`La carta arde en ${Math.ceil(sync.a)} s`}
       detail={`Oleada ${sync.n}/${sync.c} · Huye de quien la lleve · E para salvar a tu pareja quitándosela`}
     />
+  );
+}
+
+function BlackCard(props: Props): React.JSX.Element {
+  return (
+    <div className={styles.stack}>
+      <BlackCardObjective {...props} />
+      {props.sync.b < BLACK_CARD_HINT_SECONDS && <BlackCardRules />}
+    </div>
   );
 }
 
