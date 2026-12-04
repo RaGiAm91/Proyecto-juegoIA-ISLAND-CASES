@@ -78,6 +78,26 @@ function snapshotState(state: LiveState): MatchStateView {
   };
 }
 
+export interface PageLocation {
+  protocol: string;
+  hostname: string;
+  port: string;
+  origin: string;
+}
+
+export function serverUrlFor(location: PageLocation): string {
+  const servedByGameServer = location.port === "" || location.port === String(DEFAULT_SERVER_PORT);
+
+  if (servedByGameServer && location.origin.startsWith("http")) {
+    return location.origin;
+  }
+
+  const host = location.hostname || "localhost";
+  const protocol = location.protocol === "https:" ? "https:" : "http:";
+
+  return `${protocol}//${host}:${DEFAULT_SERVER_PORT}`;
+}
+
 export function resolveServerUrl(): string {
   const configuredUrl = import.meta.env.VITE_SERVER_URL;
 
@@ -85,10 +105,7 @@ export function resolveServerUrl(): string {
     return configuredUrl;
   }
 
-  const host = window.location.hostname || "localhost";
-  const protocol = window.location.protocol === "https:" ? "https:" : "http:";
-
-  return `${protocol}//${host}:${DEFAULT_SERVER_PORT}`;
+  return serverUrlFor(window.location);
 }
 
 export class NetworkClient {
