@@ -15,7 +15,7 @@ const FOLLOW_RATE = 10;
 const TARGET_HEIGHT = 1.4;
 const MIN_BETA = 0.38;
 const MAX_BETA = 1.5;
-const DEFAULT_BETA = 1.12;
+const DEFAULT_BETA = 1.3;
 const INDOOR_RADIUS = 7;
 const OUTDOOR_RADIUS = 12;
 const MIN_RADIUS = 3.2;
@@ -36,7 +36,7 @@ export class CameraRig {
   private shakeTime = 0;
   private lastPointer: { x: number; y: number } | null = null;
   private readonly offset = new Vector2(0, 0);
-  private desiredRadius = 6.3;
+  private desiredRadius = 7.2;
   private limitRadius = OUTDOOR_RADIUS;
   private bounds: CameraBounds | null = null;
   private radiusOverride: number | null = null;
@@ -84,7 +84,7 @@ export class CameraRig {
       "third-person-camera",
       -Math.PI / 2,
       DEFAULT_BETA,
-      6.3,
+      7.2,
       new Vector3(-7, TARGET_HEIGHT, -24),
       scene,
     );
