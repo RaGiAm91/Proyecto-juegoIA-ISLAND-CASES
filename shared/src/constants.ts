@@ -8,7 +8,7 @@ export const MAX_TEAMS = 10;
 export const TICK_RATE = 20;
 export const INPUT_SEND_RATE = 30;
 
-export const PLAYER_SPEED = 4;
+export const PLAYER_SPEED = 4.8;
 export const ROOM_BOUNDS = 39;
 export const ISLAND_RADIUS = 38;
 export const WAREHOUSE_SHORE = { x: 31, z: -19, radius: 9 } as const;
