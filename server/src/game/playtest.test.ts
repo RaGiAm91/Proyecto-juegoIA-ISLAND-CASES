@@ -2,6 +2,7 @@ import {
   FRONT_DOOR_ID,
   getActiveMansionObstacles,
   MATCH_PHASES,
+  throneCircle,
   type GameId,
 } from "@island-cases/shared";
 import { describe, expect, it } from "vitest";
@@ -91,5 +92,24 @@ describe("La Carta Negra fairness", () => {
 
     expect(dealt / waves).toBeLessThan(0.3);
     expect(survival).toBeGreaterThanOrEqual(0.5);
+  });
+});
+
+describe("El Trono pacing", () => {
+  it("lasts about 70 s", () => {
+    const { director, playTime } = playRoom("throne", 17);
+    const round = director.latestResults?.rounds ?? director.results.rounds;
+
+    expect(playTime).toBeGreaterThan(60);
+    expect(playTime).toBeLessThanOrEqual(76);
+    expect(round.at(-1)?.gameId).toBe("throne");
+  });
+
+  it("shrinks and relocates the circle in three stages", () => {
+    const stages = [0, 1, 2].map((stage) => throneCircle(stage, 1));
+
+    expect(stages[0]?.radius).toBeGreaterThan(stages[1]?.radius ?? 0);
+    expect(stages[1]?.radius).toBeGreaterThan(stages[2]?.radius ?? 0);
+    expect(Math.hypot(stages[1]?.x ?? 0, stages[1]?.z ?? 0)).toBeGreaterThan(3);
   });
 });

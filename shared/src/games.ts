@@ -120,15 +120,15 @@ export const GAME_INFO: Readonly<Record<GameId, GameInfo>> = {
     room: "Sala del Trono",
     tagline: "Solo una pareja reina.",
     description:
-      "Ocupa el trono sin rivales para sumar puntos. Empuja con E para tirarlos al vacío.",
+      "Pisa el círculo dorado para sumar puntos. Empuja con E para tirar rivales al vacío.",
     rules: [
-      "Tu pareja suma 1 punto por segundo si solo vosotros estáis en el trono.",
-      "Pulsa E para empujar a quien tengas cerca.",
+      "Cada segundo en el círculo suma: 2 puntos si estáis solos, 1 si lo compartís.",
+      "El círculo se encoge y cambia de sitio dos veces: mira el aviso.",
       "Al final, la mitad de parejas con menos puntos queda eliminada.",
     ],
     teamRule: "Los puntos son de la pareja: cubríos.",
     accent: "#B07CE0",
-    durationSeconds: 150,
+    durationSeconds: 70,
   },
   "black-card": {
     id: "black-card",
@@ -201,8 +201,35 @@ export const CLOCK = {
 
 export const THRONE = {
   halfSize: 11.5,
-  hillRadius: 3,
+  hillRadius: 3.6,
+  warning: 4,
 } as const;
+
+export const THRONE_STAGES = [
+  { until: 0.34, radius: 3.6, x: 0, z: 0 },
+  { until: 0.67, radius: 2.8, x: 5, z: -3.5 },
+  { until: 1, radius: 2.1, x: -4.5, z: 4.5 },
+] as const;
+
+export interface ThroneCircle {
+  x: number;
+  z: number;
+  radius: number;
+}
+
+export function throneCircle(stage: number, quadrant: number): ThroneCircle {
+  const entry =
+    THRONE_STAGES[Math.max(0, Math.min(stage, THRONE_STAGES.length - 1))] ?? THRONE_STAGES[0];
+  const turn = ((((quadrant % 4) + 4) % 4) * Math.PI) / 2;
+  const cos = Math.round(Math.cos(turn));
+  const sin = Math.round(Math.sin(turn));
+
+  return {
+    x: entry.x * cos - entry.z * sin,
+    z: entry.x * sin + entry.z * cos,
+    radius: entry.radius,
+  };
+}
 
 export const BALLROOM = {
   halfSize: 12,

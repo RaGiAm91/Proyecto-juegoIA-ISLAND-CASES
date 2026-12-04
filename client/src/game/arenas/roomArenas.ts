@@ -7,6 +7,7 @@ import {
   RED_LIGHT,
   teamColor,
   THRONE,
+  throneCircle,
 } from "@island-cases/shared";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
@@ -413,13 +414,24 @@ export function buildThroneArena(scene: Scene): ArenaInstance {
 
   const dais = MeshBuilder.CreateCylinder(
     "throne-dais",
-    { diameter: THRONE.hillRadius * 2, height: 0.08, tessellation: 64 },
+    { diameter: 2, height: 0.08, tessellation: 64 },
     scene,
   );
   const daisMaterial = glow(scene, "throne-dais-material", PALETTE.gold, 0.5);
   dais.material = daisMaterial;
   dais.parent = root;
   dais.position.y = 0.02;
+  dais.scaling.set(THRONE.hillRadius, 1, THRONE.hillRadius);
+  const ghost = MeshBuilder.CreateTorus(
+    "throne-next",
+    { diameter: 2, thickness: 0.08, tessellation: 64 },
+    scene,
+  );
+  const ghostMaterial = glow(scene, "throne-next-material", "#FFFFFF", 0.8);
+  ghost.material = ghostMaterial;
+  ghost.parent = root;
+  ghost.position.y = 0.08;
+  ghost.isVisible = false;
 
   const crown = new TransformNode("throne-crown", scene);
   crown.parent = root;
@@ -460,6 +472,28 @@ export function buildThroneArena(scene: Scene): ArenaInstance {
       const contested = active && frame.state.game.tag === "contested";
       const color = holder >= 0 ? teamColor(holder) : contested ? "#FF4D5E" : PALETTE.gold;
       const pulse = 0.5 + Math.abs(Math.sin(frame.time * (contested ? 10 : 2))) * 0.6;
+      const stage = active ? frame.state.game.c : 0;
+      const quadrant = active ? frame.state.game.b : 0;
+      const current = throneCircle(stage, quadrant);
+      const target = Vector3.Lerp(
+        dais.position,
+        new Vector3(current.x, 0.02, current.z),
+        Math.min(1, frame.dt * 6),
+      );
+      dais.position.copyFrom(target);
+      const radius = dais.scaling.x + (current.radius - dais.scaling.x) * Math.min(1, frame.dt * 6);
+      dais.scaling.set(radius, 1, radius);
+      beam.position.set(dais.position.x, 4, dais.position.z);
+      const moving = active && frame.state.game.cue === "moving";
+      ghost.isVisible = moving;
+
+      if (moving) {
+        const next = throneCircle(stage + 1, quadrant);
+        ghost.position.set(next.x, 0.08, next.z);
+        ghost.scaling.set(next.radius, 1, next.radius);
+        ghostMaterial.alpha = 0.4 + Math.abs(Math.sin(frame.time * 6)) * 0.6;
+      }
+
       daisMaterial.emissiveColor = Color3.FromHexString(color).scale(pulse);
       beam.diffuse = Color3.FromHexString(color);
       crown.rotation.y += frame.dt * 0.6;

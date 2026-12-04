@@ -8,6 +8,7 @@ import {
   MATCH_PHASES,
   teamColor,
   THRONE,
+  throneCircle,
   TILE_STATE,
   tileCenter,
   tileLayout,
@@ -224,7 +225,17 @@ function drawArena(
     const holder = state.gameId === id ? state.game.n - 1 : -1;
     ctx.fillStyle = holder >= 0 ? teamColor(holder) : "rgba(176, 124, 224, 0.5)";
     ctx.beginPath();
-    ctx.arc(px(arena.centerX), pz(arena.centerZ), THRONE.hillRadius * scale, 0, Math.PI * 2);
+    const circle =
+      state.gameId === id
+        ? throneCircle(state.game.c, state.game.b)
+        : { x: 0, z: 0, radius: THRONE.hillRadius };
+    ctx.arc(
+      px(arena.centerX + circle.x),
+      pz(arena.centerZ + circle.z),
+      circle.radius * scale,
+      0,
+      Math.PI * 2,
+    );
     ctx.fill();
   }
 

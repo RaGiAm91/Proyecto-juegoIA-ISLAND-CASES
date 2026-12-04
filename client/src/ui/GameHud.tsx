@@ -154,31 +154,52 @@ function Throne({ sync, snapshot, me }: Props): React.JSX.Element {
     .sort((a, b) => b.points - a.points);
   const cut = Math.floor(ranking.length / 2);
   const max = Math.max(1, ...ranking.map((entry) => entry.points));
+  const mine = ranking.findIndex((entry) => entry.team === me?.team);
+  const shown = ranking.slice(0, 8);
+
+  if (mine >= 8) {
+    shown[7] = ranking[mine] ?? shown[7]!;
+  }
+
   const label =
-    sync.tag === "held"
-      ? `Trono: ${teamName(holder)}`
-      : sync.tag === "contested"
-        ? "Trono en disputa"
-        : "Trono vacío";
+    sync.cue === "moving"
+      ? `¡El círculo se mueve en ${Math.ceil(sync.a)} s!`
+      : sync.tag === "held"
+        ? `Círculo: ${teamName(holder)} (+2/s)`
+        : sync.tag === "contested"
+          ? "Círculo compartido (+1/s cada pareja)"
+          : "Círculo vacío";
+  const stage = `Fase ${sync.c + 1}/3`;
+  const detail =
+    sync.c < 2
+      ? `${stage} · Se mueve en ${Math.ceil(sync.a)} s · E para empujar · La mitad inferior muere`
+      : `${stage} · Final en ${Math.ceil(sync.a)} s · La mitad inferior muere`;
 
   return (
     <div className={styles.throne}>
       <Objective
         title={label}
-        detail="Solo una pareja puntúa a la vez · E para empujar · La mitad inferior muere"
+        detail={detail}
+        tone={sync.cue === "moving" ? "danger" : undefined}
       />
-      <ol className={styles.ranking}>
-        {ranking.slice(0, 8).map((entry, index) => (
-          <li
-            key={entry.team}
-            className={`${index >= ranking.length - cut ? styles.danger : ""} ${entry.team === me?.team ? styles.mineRow : ""}`}
-            style={{ "--team": teamColor(entry.team) } as React.CSSProperties}
-          >
-            <span>{teamName(entry.team)}</span>
-            <i style={{ transform: `scaleX(${entry.points / max})` }} />
-            <strong>{entry.points}</strong>
-          </li>
-        ))}
+      <ol className={styles.ranking} data-testid="throne-score">
+        {shown.map((entry) => {
+          const rank = ranking.indexOf(entry);
+
+          return (
+            <li
+              key={entry.team}
+              className={`${rank >= ranking.length - cut ? styles.danger : ""} ${entry.team === me?.team ? styles.mineRow : ""}`}
+              style={{ "--team": teamColor(entry.team) } as React.CSSProperties}
+            >
+              <span>
+                {rank + 1}. {teamName(entry.team)}
+              </span>
+              <i style={{ transform: `scaleX(${entry.points / max})` }} />
+              <strong>{entry.points}</strong>
+            </li>
+          );
+        })}
       </ol>
     </div>
   );
