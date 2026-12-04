@@ -471,8 +471,19 @@ export function DeathScreen({ hidden }: { hidden: boolean }): React.JSX.Element 
         </strong>
         <span className={styles.spectatorKeys}>
           <kbd>Q</kbd>
-          <kbd>E</kbd> cambiar · <kbd>F</kbd> cámara libre
+          <kbd>E</kbd> cambiar · <kbd>F</kbd>{" "}
+          {spectating.free ? "volver a jugador" : "cámara libre"}
         </span>
+        {spectating.free && (
+          <button
+            type="button"
+            className={styles.spectatorBack}
+            data-testid="spectator-back"
+            onClick={() => useGame.getState().set({ spectating: { ...spectating, free: false } })}
+          >
+            Volver a jugador
+          </button>
+        )}
       </div>
     </>
   );

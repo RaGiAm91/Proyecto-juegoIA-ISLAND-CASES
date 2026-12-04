@@ -642,3 +642,20 @@
     opacity: 0;
   }
 }
+
+.spectatorBack {
+  padding: 4px 12px;
+  border: 1px solid rgba(201, 164, 92, 0.6);
+  border-radius: 4px;
+  background: rgba(201, 164, 92, 0.15);
+  color: #f3ead8;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.spectatorBack:hover {
+  background: rgba(201, 164, 92, 0.3);
+}

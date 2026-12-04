@@ -71,6 +71,7 @@ import { createHostNpc, type HostNpc } from "../world/HostNpc";
 import { loadProps } from "../world/loadProps";
 import { MANSION_PROPS } from "../world/props";
 import { CAMERA_SENSITIVITY, CameraRig } from "./CameraRig";
+import { freeCameraAnchor } from "./spectatorCamera";
 
 export { CAMERA_SENSITIVITY };
 
@@ -958,6 +959,14 @@ export class MatchScene {
     }
 
     if (free || !targetId) {
+      const anchor = freeCameraAnchor(state, this.rig.camera.target.x, this.rig.camera.target.z);
+
+      if (anchor) {
+        this.rig.camera.target.x = anchor.x;
+        this.rig.camera.target.z = anchor.z;
+        this.rig.camera.target.y = Math.max(this.rig.camera.target.y, 2);
+      }
+
       const axes = this.input.getAxes();
       const world = this.rig.worldAxes(axes.moveX, axes.moveZ);
       const vertical =
