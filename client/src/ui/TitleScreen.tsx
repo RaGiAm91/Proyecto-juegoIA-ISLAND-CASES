@@ -11,6 +11,14 @@ import { sfx } from "../game/audio/Sfx";
 import { useGame } from "../game/store";
 import styles from "./TitleScreen.module.css";
 
+function toggleFullscreen(): void {
+  if (document.fullscreenElement) {
+    void document.exitFullscreen();
+  } else {
+    void document.documentElement.requestFullscreen?.().catch(() => undefined);
+  }
+}
+
 interface TitleScreenProps {
   connecting: boolean;
   onJoin: (name: string) => void;
@@ -51,6 +59,17 @@ export function TitleScreen({ connecting, onJoin }: TitleScreenProps): React.JSX
 
   return (
     <section className={styles.screen} data-testid="title-screen">
+      <button
+        type="button"
+        className={styles.fullscreen}
+        onClick={toggleFullscreen}
+        aria-label="Pantalla completa"
+        title="Pantalla completa"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+        </svg>
+      </button>
       <div className={styles.fan} aria-hidden="true">
         {GAME_IDS.map((id, index) => {
           const info = GAME_INFO[id];
