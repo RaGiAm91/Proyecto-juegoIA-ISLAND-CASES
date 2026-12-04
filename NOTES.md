@@ -140,3 +140,18 @@ existing UI, tests and docs are Spanish). These notes are in English.
 5. The host voice only covers the briefing; room intros still use subtitles only.
 6. No persistent scoreboard between matches (SQLite with `better-sqlite3` is the planned store).
 7. Mobile and gamepad input are not supported.
+
+## 7. Playtest fixes (`feature/playtest-fixes`)
+
+- **La Última Baldosa**: 90 s max; the room closes when ~40–50 % of the starting players have fallen
+  (`lastTileFallCap`), with a 2.5 s "¡Basta! La sala se cierra" notice and a live fallen counter.
+- **La Carta Negra**: the wave deal used a biased `sort(() => rng() - 0.5)` that gave the card to the first
+  joiners (the humans) in ~36 % of waves instead of ~20 %. Now Fisher–Yates plus "fewest deals first".
+  `server/src/tools/blackCardSim.ts` measures survival per strategy (`npx tsx src/tools/blackCardSim.ts 80`):
+  a human-like rule follower survives ~60 % (57 % before). A 2-line rule hint shows for the first 14 s.
+- **El Trono**: 70 s, three circle stages that shrink and move (`THRONE_STAGES`, rotated by a random quadrant),
+  4 s warning ring, continuous scoring (2/s alone, 1/s shared), live ranked score bars.
+- **Spectator**: the free camera re-anchors to the active arena (or the survivors in the hall) via
+  `freeCameraAnchor`; "Volver a jugador" button and F key label.
+- **Character proposal**: `docs/character-options/options.png` (source `scene.html`, Three.js from a CDN,
+  mock-ups on the current mesh). Pending approval; nothing implemented.
