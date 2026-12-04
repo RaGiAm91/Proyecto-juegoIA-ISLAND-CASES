@@ -30,6 +30,7 @@ export interface CharacterView {
   setMoving: (speed: number, airborne: boolean, dt: number) => void;
   setVisible: (visible: boolean) => void;
   setTeamColor: (color: string) => void;
+  setNumber: (value: number | null) => void;
   setIdentity: (teamColor: string, partner: boolean) => void;
   setLabel: (opacity: number) => void;
   dispose: () => void;
@@ -108,7 +109,7 @@ function createNameplate(scene: Scene, options: CharacterOptions): Nameplate {
   plane.material = material;
   plane.billboardMode = Mesh.BILLBOARDMODE_ALL;
   plane.isPickable = false;
-  plane.position.y = 2.4;
+  plane.position.y = 2.32;
 
   return { plane, material, redraw };
 }
@@ -330,6 +331,9 @@ export function createCharacter(scene: Scene, options: CharacterOptions): Charac
       }
 
       avatar?.setColor(color);
+    },
+    setNumber: (value) => {
+      avatar?.setNumber(value);
     },
     setIdentity: (teamColor, partner) => {
       currentColor = teamColor;
