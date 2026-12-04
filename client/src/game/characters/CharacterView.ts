@@ -31,6 +31,7 @@ export interface CharacterView {
   setVisible: (visible: boolean) => void;
   setTeamColor: (color: string) => void;
   setNumber: (value: number | null) => void;
+  setGround: (height: number) => void;
   setIdentity: (teamColor: string, partner: boolean) => void;
   setLabel: (opacity: number) => void;
   dispose: () => void;
@@ -331,6 +332,14 @@ export function createCharacter(scene: Scene, options: CharacterOptions): Charac
       }
 
       avatar?.setColor(color);
+    },
+    setGround: (height) => {
+      if (avatar) {
+        body.position.y = height;
+      }
+
+      shadow.position.y = 0.06 + height;
+      ring.position.y = 0.07 + height;
     },
     setNumber: (value) => {
       avatar?.setNumber(value);

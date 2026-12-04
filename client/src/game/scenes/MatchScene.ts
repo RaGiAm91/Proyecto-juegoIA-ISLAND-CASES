@@ -66,6 +66,7 @@ import { useGame } from "../store";
 import { buildExterior, type Exterior } from "../world/buildExterior";
 import { buildIsland } from "../world/buildIsland";
 import { buildSky } from "../world/buildSky";
+import { createGroundProbe } from "../world/groundHeight";
 import { buildTestRoom, type RoomDetailController } from "../world/buildTestRoom";
 import { createHostNpc, type HostNpc } from "../world/HostNpc";
 import { loadProps } from "../world/loadProps";
@@ -116,6 +117,7 @@ interface CharacterEntry {
   y: number;
   lastX: number;
   lastZ: number;
+  ground: number;
   team: number;
   partner: boolean;
 }
@@ -163,6 +165,7 @@ export class MatchScene {
   private readonly occluders: AbstractMesh[];
   private readonly exterior: Exterior;
   private readonly characters = new Map<string, CharacterEntry>();
+  private readonly groundAt: (x: number, z: number) => number;
   private readonly clueMarkers: Array<{ id: string; zoneId: string | null; mesh: Mesh }> = [];
   private readonly hubMarkers: Array<{ id: string; zoneId: string | null; mesh: Mesh }> = [];
   private readonly fireAudio = new FireAudio();
@@ -267,6 +270,7 @@ export class MatchScene {
     const moon = this.scene.lights.find((entry) => entry.name === "moonlight");
     this.moon = moon instanceof DirectionalLight ? moon : null;
 
+    this.groundAt = createGroundProbe(this.scene);
     this.rig = new CameraRig(
       this.scene,
       canvas,
@@ -446,6 +450,7 @@ export class MatchScene {
       y: player.y,
       lastX: player.x,
       lastZ: player.z,
+      ground: 0,
       team: player.team,
       partner,
     });
@@ -1096,6 +1101,9 @@ export class MatchScene {
         safe: player.safe,
       });
       entry.view.setMoving(entry.speed, root.position.y > 0.05, visualDt);
+      entry.ground +=
+        (this.groundAt(root.position.x, root.position.z) - entry.ground) * Math.min(1, realDt * 18);
+      entry.view.setGround(entry.ground);
       const visible =
         player.alive && (entry.isLocal || this.sameSpace(root.position.x, root.position.z, zoneId));
       entry.view.setVisible(visible);
