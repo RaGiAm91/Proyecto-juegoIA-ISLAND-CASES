@@ -74,10 +74,14 @@ existing UI, tests and docs are Spanish). These notes are in English.
 - **Dev flags** (server env, ignored in production): `SPAWN_IN_MANSION=1` starts lobby players in the
   entrance hall; `FORCE_GAME=red-light,throne` forces the room order; `MATCH_TIME_SCALE=0.3` shortens all
   timers (used by the E2E test).
-- **Characters**: Quaternius "Business Man" (CC0, 6.6 k triangles, rigged). One AssetContainer, one instance per
-  player; only Idle/Walk/Run/Death are kept and blended by speed. Suit and tie are tinted per team through a
-  material cache (one material per team colour, not per player). 16 avatars hold 60 fps. If the GLB fails to
-  load, the procedural top-hat body is used.
+- **Characters** (option C, "máscara y uniforme"): Quaternius Universal Base Characters + Universal
+  Animation Library (CC0, Standard), merged into one 0.9 MB GLB (12.6 k triangles, 4 clips). Built from
+  `assets/incoming/` (git-ignored) with glTF-Transform in a scratch folder: hair/eyes dropped, dark uniform as
+  vertex colours, 1K WebP. Scaled to `PLAYER_HEIGHT` (1.80 m). Mask, eye rims, shoulder bands, epaulettes
+  and the back number are procedural and parented to bones using the bind matrices (the rig's node rest pose
+  differs from its bind pose). Accent meshes are instances of one source per team colour; back numbers come
+  from one shared atlas (1–20 = team × 2 + member). 20 animated characters: 60 fps. If the GLB fails, the
+  procedural top-hat body is used. The host stays procedural and taller (2.33 m) on purpose.
 - **Mansion exterior** is procedural (`buildExterior.ts`): stone plinth, plaster skin, gold belt course, lit
   windows (1 in 5 upper windows dark), hip slate roofs, smoking chimneys and a columned portico with a lit
   "BLACKWOOD" sign, lanterns and a warm wash light, so the entrance is obvious from the spawn. Exterior lights
@@ -134,7 +138,7 @@ existing UI, tests and docs are Spanish). These notes are in English.
 ## 6. Rough edges and TODO (priority order)
 
 1. Bots are competent but predictable (straight-line paths, no feints); smarter throne and black-card play.
-2. Avatars share one suit model; a second body or hats would make pairs easier to tell apart at a distance.
+2. One body for everyone; the female base body is in the pack and could be offered per player.
 3. Mansion interior rooms reuse a small prop set; more Kenney furniture would sell the 1954 setting.
 4. Network: no client-side interpolation tuning for poor Wi-Fi; test on the school network before showing it.
 5. The host voice only covers the briefing; room intros still use subtitles only.
@@ -153,5 +157,5 @@ existing UI, tests and docs are Spanish). These notes are in English.
   4 s warning ring, continuous scoring (2/s alone, 1/s shared), live ranked score bars.
 - **Spectator**: the free camera re-anchors to the active arena (or the survivors in the hall) via
   `freeCameraAnchor`; "Volver a jugador" button and F key label.
-- **Character proposal**: `docs/character-options/options.png` (source `scene.html`, Three.js from a CDN,
-  mock-ups on the current mesh). Pending approval; nothing implemented.
+- **Characters**: option C implemented (see Decisions). Proposal sheet `docs/character-options/options.png`,
+  final check `docs/character-options/final.png` (two pairs at 16 m + back close-up).

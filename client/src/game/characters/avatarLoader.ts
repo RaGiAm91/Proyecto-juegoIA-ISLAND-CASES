@@ -1,21 +1,17 @@
 import type { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
-import type { AssetContainer } from "@babylonjs/core/assetContainer";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
-import type { Material } from "@babylonjs/core/Materials/material";
-import { MultiMaterial } from "@babylonjs/core/Materials/multiMaterial";
-import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
-import { Color3 } from "@babylonjs/core/Maths/math.color";
-import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
+import type { Skeleton } from "@babylonjs/core/Bones/skeleton";
 import type { Scene } from "@babylonjs/core/scene";
 
-import type { AvatarFactory, AvatarInstance } from "./AvatarLibrary";
+import { PLAYER_HEIGHT } from "@island-cases/shared";
 
-const MODEL_URL = `${import.meta.env.BASE_URL}models/characters/business-man.glb`;
-const TARGET_HEIGHT = 1.78;
+import type { AvatarFactory, AvatarInstance } from "./AvatarLibrary";
+import { type Bones, createMaskedKit } from "./maskedKit";
+
+const MODEL_URL = `${import.meta.env.BASE_URL}models/characters/masked-uniform.glb`;
 const WALK_SPEED = 1.6;
-const RUN_SPEED = 5.5;
-const TINTED = new Set(["Suit", "Tie"]);
+const RUN_SPEED = 4.5;
 
 type Clip = "idle" | "walk" | "run" | "death";
 
@@ -25,6 +21,37 @@ const CLIP_NAMES: Record<Clip, string> = {
   run: "Run",
   death: "Death",
 };
+
+const BONE_NAMES: Record<keyof Bones, string> = {
+  head: "Head",
+  chest: "spine_03",
+  upperArmL: "upperarm_l",
+  lowerArmL: "lowerarm_l",
+  upperArmR: "upperarm_r",
+  lowerArmR: "lowerarm_r",
+};
+
+function findBones(skeleton: Skeleton | undefined): Bones | null {
+  if (!skeleton) {
+    return null;
+  }
+
+  const result: Partial<Bones> = {};
+
+  for (const key of Object.keys(BONE_NAMES) as (keyof Bones)[]) {
+    const bone = skeleton.bones.find((candidate) =>
+      candidate.getTransformNode()?.name.endsWith(`-${BONE_NAMES[key]}`),
+    );
+
+    if (!bone?.getTransformNode()) {
+      return null;
+    }
+
+    result[key] = bone;
+  }
+
+  return result as Bones;
+}
 
 async function ensureGltfLoader(): Promise<void> {
   await Promise.all([
@@ -36,84 +63,7 @@ async function ensureGltfLoader(): Promise<void> {
 function clipName(group: AnimationGroup): string {
   const name = group.name;
   const bar = name.lastIndexOf("|");
-  return bar >= 0 ? name.slice(bar + 1) : name;
-}
-
-function createPalette(scene: Scene, container: AssetContainer) {
-  const originals = new Map<string, PBRMaterial>();
-
-  for (const material of container.materials) {
-    if (material instanceof PBRMaterial && TINTED.has(material.name)) {
-      originals.set(material.name, material);
-    }
-  }
-
-  const cache = new Map<string, Map<string, Material>>();
-
-  const tinted = (name: string, color: string): Material | null => {
-    const original = originals.get(name);
-
-    if (!original) {
-      return null;
-    }
-
-    let byColor = cache.get(color);
-
-    if (!byColor) {
-      byColor = new Map();
-      cache.set(color, byColor);
-    }
-
-    const existing = byColor.get(name);
-
-    if (existing) {
-      return existing;
-    }
-
-    const team = Color3.FromHexString(color);
-    const material = original.clone(`avatar-${name}-${color}`);
-    material.albedoColor =
-      name === "Tie"
-        ? team.scale(0.9)
-        : Color3.Lerp(Color3.FromHexString("#14121A"), team.scale(0.55), 0.5);
-    material.roughness = name === "Tie" ? 0.45 : 0.75;
-    byColor.set(name, material);
-    return material;
-  };
-
-  const multiCache = new Map<string, MultiMaterial>();
-
-  return (mesh: AbstractMesh, color: string): void => {
-    const material = mesh.material;
-
-    if (!material) {
-      return;
-    }
-
-    if (material instanceof MultiMaterial) {
-      const key = `${material.name}-${color}`;
-      let multi = multiCache.get(key);
-
-      if (!multi) {
-        multi = new MultiMaterial(`avatar-multi-${key}`, scene);
-        multi.subMaterials = material.subMaterials.map((sub) =>
-          sub ? (tinted(sub.name, color) ?? sub) : sub,
-        );
-        multiCache.set(key, multi);
-      }
-
-      mesh.material = multi;
-      return;
-    }
-
-    const metadata = mesh.metadata as { avatarMaterial?: string } | null;
-    const name = metadata?.avatarMaterial ?? material.name;
-
-    if (TINTED.has(name)) {
-      mesh.metadata = { ...metadata, avatarMaterial: name };
-      mesh.material = tinted(name, color) ?? material;
-    }
-  };
+  return (bar >= 0 ? name.slice(bar + 1) : name).replace(/^avatar-\d+-/, "");
 }
 
 export async function loadAvatarFactory(scene: Scene): Promise<AvatarFactory | null> {
@@ -133,11 +83,11 @@ export async function loadAvatarFactory(scene: Scene): Promise<AvatarFactory | n
     if (probeRoot instanceof TransformNode) {
       const { min, max } = probeRoot.getHierarchyBoundingVectors(true);
       const height = max.y - min.y;
-      scale = height > 0.01 ? TARGET_HEIGHT / height : 1;
+      scale = height > 0.01 ? PLAYER_HEIGHT / height : 1;
     }
 
     probe.dispose();
-    const paint = createPalette(scene, container);
+    const kit = createMaskedKit(scene);
     let counter = 0;
 
     return (parent, color): AvatarInstance | null => {
@@ -157,8 +107,11 @@ export async function loadAvatarFactory(scene: Scene): Promise<AvatarFactory | n
         mesh.isPickable = false;
         mesh.receiveShadows = true;
         mesh.alwaysSelectAsActiveMesh = true;
-        paint(mesh, color);
       }
+
+      const skin = meshes.find((mesh) => mesh.skeleton);
+      const bones = findBones(entries.skeletons[0]);
+      const accessories = skin && bones ? kit(holder, skin, bones, color) : null;
 
       const clips = new Map<Clip, AnimationGroup>();
 
@@ -229,18 +182,20 @@ export async function loadAvatarFactory(scene: Scene): Promise<AvatarFactory | n
           }
         },
         setColor(next) {
-          for (const mesh of meshes) {
-            paint(mesh, next);
-          }
+          accessories?.setColor(next);
+        },
+        setNumber(value) {
+          accessories?.setNumber(value);
         },
         dispose() {
+          accessories?.dispose();
           entries.dispose();
           holder.dispose(false, false);
         },
       };
     };
   } catch (error) {
-    console.info("Character model unavailable, using procedural bodies", error);
+    console.info("Masked character model unavailable, using procedural bodies", error);
     return null;
   }
 }

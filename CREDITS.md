@@ -19,12 +19,15 @@ We credit the authors anyway. Files live in `client/public/models/<id>/` as glTF
 
 ### Characters
 
-| Model        | Author     | Licence | Source                          |
-| ------------ | ---------- | ------- | ------------------------------- |
-| Business Man | Quaternius | CC0 1.0 | https://poly.pizza/m/JFrLIKqvCH |
+| Model                                                | Author     | Licence | Source                                                 |
+| ---------------------------------------------------- | ---------- | ------- | ------------------------------------------------------ |
+| Universal Base Characters (Standard), Superhero Male | Quaternius | CC0 1.0 | https://quaternius.itch.io/universal-base-characters   |
+| Universal Animation Library (Standard)               | Quaternius | CC0 1.0 | https://quaternius.itch.io/universal-animation-library |
 
-Every player and bot uses this rigged model (`client/public/models/characters/business-man.glb`) with its
-Idle, Walk, Run and Death clips; the suit and tie are tinted with the team colour at runtime.
+Every player and bot uses `client/public/models/characters/masked-uniform.glb`: the base body with the
+library's Idle_Loop, Walk_Loop, Jog_Fwd_Loop and Death01 clips, the skin texture replaced by a dark
+uniform baked into vertex colours, textures at 1K WebP. The porcelain mask, team bands and back number
+are procedural (Babylon meshes) and attached to the head, upper-arm and chest bones at runtime.
 
 ### Island
 
