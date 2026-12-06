@@ -1,4 +1,4 @@
-import { CLOCK, GAME_INFO } from "@island-cases/shared";
+import { CLOCK, GAME_INFO, MAX_TEAMS } from "@island-cases/shared";
 
 import { distance, steerTo } from "../bots.js";
 import type { BotIntent, Contestant, GameContext } from "../types.js";
@@ -9,6 +9,10 @@ const DOWNED_SECONDS = 8;
 const REVIVE_SECONDS = 1.6;
 const REVIVE_RANGE = 1.8;
 const SECOND_HAND_AT = 0.4;
+export const CLOCK_REVIVES_PER_TEAM = 3;
+const BOT_SPOT_MIN = 4.5;
+const BOT_SPOT_RANGE = 3.5;
+const GOLDEN_ANGLE = 2.399963;
 
 interface Hand {
   angle: number;
@@ -27,6 +31,7 @@ export class ClockSweepGame extends BaseGame {
     { angle: 0, speed: 0.85, direction: 1, active: true },
     { angle: Math.PI, speed: 0.7, direction: -1, active: false },
   ];
+  private readonly revivesUsed = new Map<number, number>();
 
   constructor(scale: number) {
     super(GAME_INFO["clock-sweep"].durationSeconds, scale);
@@ -80,9 +85,14 @@ export class ClockSweepGame extends BaseGame {
   }
 
   override finish(ctx: GameContext): void {
+    const timeUp = ctx.time >= this.duration;
+
     for (const player of ctx.alive()) {
-      if (player.downed) {
+      if (player.downed && timeUp) {
         ctx.eliminate(player, "bled-out");
+      } else if (player.downed) {
+        player.downed = false;
+        player.reviveProgress = 0;
       } else {
         ctx.award(player, 40);
       }
@@ -98,26 +108,18 @@ export class ClockSweepGame extends BaseGame {
   }
 
   override botIntent(ctx: GameContext, bot: Contestant): BotIntent {
-    const center = { x: ctx.arena.centerX, z: ctx.arena.centerZ };
     const partner = ctx.partnerOf(bot);
     let intent: BotIntent;
 
-    if (partner?.alive && partner.downed) {
+    if (partner?.alive && partner.downed && this.revivesLeft(bot.team) > 0) {
       intent = steerTo(bot, partner.x, partner.z, 1);
-    } else if (partner?.alive && distance(partner, bot) > 3) {
-      intent = steerTo(bot, partner.x, partner.z, 2);
+      bot.brain.hasTarget = false;
     } else {
-      const r = distance(bot, center);
-      const angle = this.angleOf(ctx, bot);
-      const preferred = 5 + bot.brain.skill * 3;
-      const targetAngle = angle + (bot.joinOrder % 2 === 0 ? 0.25 : -0.25);
-      const targetR = Math.abs(r - preferred) > 1 ? preferred : r;
-      intent = steerTo(
-        bot,
-        center.x + Math.cos(targetAngle) * targetR,
-        center.z + Math.sin(targetAngle) * targetR,
-        0.5,
-      );
+      if (!bot.brain.hasTarget || bot.brain.timer >= bot.brain.reaction) {
+        this.pickSpot(ctx, bot);
+      }
+
+      intent = steerTo(bot, bot.brain.targetX, bot.brain.targetZ, 0.6);
     }
 
     if (bot.y === 0 && bot.brain.jumpLock <= 0 && this.handIncoming(ctx, bot)) {
@@ -126,6 +128,25 @@ export class ClockSweepGame extends BaseGame {
     }
 
     return intent;
+  }
+
+  private pickSpot(ctx: GameContext, bot: Contestant): void {
+    const shift = Math.floor(ctx.time / 9);
+    const angle = (bot.team + 1) * GOLDEN_ANGLE + shift * 0.6;
+    const radius = BOT_SPOT_MIN + ((bot.team * 0.37 + shift * 0.21) % 1) * BOT_SPOT_RANGE;
+    const side = bot.joinOrder % 2 === 0 ? 0.55 : -0.55;
+    const tangentX = -Math.sin(angle);
+    const tangentZ = Math.cos(angle);
+
+    bot.brain.targetX = ctx.arena.centerX + Math.cos(angle) * radius + tangentX * side;
+    bot.brain.targetZ = ctx.arena.centerZ + Math.sin(angle) * radius + tangentZ * side;
+    bot.brain.hasTarget = true;
+    bot.brain.timer = 0;
+    bot.brain.reaction = 9 - (ctx.time % 9);
+  }
+
+  private revivesLeft(team: number): number {
+    return Math.max(0, CLOCK_REVIVES_PER_TEAM - (this.revivesUsed.get(team) ?? 0));
   }
 
   private handIncoming(ctx: GameContext, bot: Contestant): boolean {
@@ -164,7 +185,7 @@ export class ClockSweepGame extends BaseGame {
   private hit(ctx: GameContext, player: Contestant): void {
     const partner = ctx.partnerOf(player);
 
-    if (partner?.alive && !partner.downed) {
+    if (partner?.alive && !partner.downed && this.revivesLeft(player.team) > 0) {
       player.downed = true;
       player.downedTimer = DOWNED_SECONDS;
       player.reviveProgress = 0;
@@ -194,6 +215,7 @@ export class ClockSweepGame extends BaseGame {
           player.reviveProgress = 0;
           player.immunity = 1.2;
           partner.stats.revives += 1;
+          this.revivesUsed.set(player.team, (this.revivesUsed.get(player.team) ?? 0) + 1);
           ctx.award(partner, 25);
           ctx.fx("revived", player, { by: partner.id });
         }
@@ -216,5 +238,6 @@ export class ClockSweepGame extends BaseGame {
     ctx.sync.b = second.angle;
     ctx.sync.c = second.active ? 1 : 0;
     ctx.sync.tag = second.active ? "double" : "single";
+    ctx.sync.tiles = Array.from({ length: MAX_TEAMS }, (_, team) => this.revivesLeft(team));
   }
 }

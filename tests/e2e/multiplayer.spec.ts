@@ -129,8 +129,8 @@ test("dos jugadores forman pareja, votan, juegan una sala, mueren, espectan y ve
   await teleport(pageB, -5, -4);
   await waitForPhase(pageA, ["BRIEFING"]);
   await expect(pageA.getByTestId("host-dialog")).toBeVisible();
+  await expect(pageB.getByTestId("skip-button")).toHaveCount(0);
   await pageA.getByTestId("skip-button").click();
-  await pageB.getByTestId("skip-button").click();
 
   await waitForPhase(pageA, ["VOTE"]);
   await expect(pageA.getByTestId("vote-card")).toHaveCount(6);

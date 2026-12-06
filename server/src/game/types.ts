@@ -89,6 +89,8 @@ export interface GameContext {
   readonly participants: readonly Contestant[];
   readonly time: number;
   readonly sync: GameSync;
+  readonly startAlive: number;
+  readonly quota: number;
   alive(): Contestant[];
   partnerOf(player: Contestant): Contestant | undefined;
   eliminate(player: Contestant, cause: string): void;
@@ -99,6 +101,7 @@ export interface GameContext {
 export interface MiniGame {
   readonly id: GameId;
   readonly duration: number;
+  readonly quotaEnds: boolean;
   spawn(ctx: GameContext): void;
   start(ctx: GameContext): void;
   update(ctx: GameContext, dt: number): void;

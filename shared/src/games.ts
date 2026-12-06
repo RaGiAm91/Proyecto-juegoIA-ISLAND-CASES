@@ -29,6 +29,11 @@ export const SUIT_NAMES: Readonly<Record<CardSuit, string>> = {
 
 export const SUIT_ORDER: readonly CardSuit[] = ["spades", "hearts", "diamonds", "clubs"];
 
+export interface HowToCard {
+  art: string;
+  text: string;
+}
+
 export interface GameInfo {
   id: GameId;
   suit: CardSuit;
@@ -41,6 +46,7 @@ export interface GameInfo {
   teamRule: string;
   accent: string;
   durationSeconds: number;
+  howTo: readonly [HowToCard, HowToCard, HowToCard];
 }
 
 export const GAME_INFO: Readonly<Record<GameId, GameInfo>> = {
@@ -55,11 +61,16 @@ export const GAME_INFO: Readonly<Record<GameId, GameInfo>> = {
     rules: [
       "Las baldosas rojas caen en segundos.",
       "Salta con ESPACIO para cruzar huecos.",
-      "La sala acaba cuando cae casi la mitad o a los 90 s.",
+      "La sala dura 90 s pase lo que pase.",
     ],
     teamRule: "Sigue en pie cuando se cierre la sala.",
     accent: "#C9A45C",
     durationSeconds: 90,
+    howTo: [
+      { art: "tile-red", text: "Las baldosas rojas caen" },
+      { art: "jump", text: "ESPACIO para saltar huecos" },
+      { art: "center", text: "Aguanta en pie 90 s" },
+    ],
   },
   "red-light": {
     id: "red-light",
@@ -77,6 +88,11 @@ export const GAME_INFO: Readonly<Record<GameId, GameInfo>> = {
     teamRule: "Junto a tu pareja corres un 20 % más rápido.",
     accent: "#3FB47E",
     durationSeconds: 120,
+    howTo: [
+      { art: "light-green", text: "Verde: corre" },
+      { art: "light-red", text: "Rojo: quieto o disparo" },
+      { art: "finish-line", text: "Los últimos en cruzar caen" },
+    ],
   },
   "suit-memory": {
     id: "suit-memory",
@@ -94,6 +110,11 @@ export const GAME_INFO: Readonly<Record<GameId, GameInfo>> = {
     teamRule: "Sigue a tu pareja si no te acuerdas.",
     accent: "#4F86E8",
     durationSeconds: 140,
+    howTo: [
+      { art: "suits", text: "Memoriza los palos" },
+      { art: "suit-call", text: "Súbete al palo anunciado" },
+      { art: "tile-fall", text: "Las demás baldosas caen" },
+    ],
   },
   "clock-sweep": {
     id: "clock-sweep",
@@ -108,9 +129,14 @@ export const GAME_INFO: Readonly<Record<GameId, GameInfo>> = {
       "Si te golpea, quedas herido 8 segundos.",
       "Las agujas aceleran y aparece una segunda.",
     ],
-    teamRule: "Quédate junto a tu pareja herida para reanimarla.",
+    teamRule: "Cada pareja tiene 3 reanimaciones.",
     accent: "#D8485A",
-    durationSeconds: 140,
+    durationSeconds: 70,
+    howTo: [
+      { art: "clock-jump", text: "ESPACIO para saltar la aguja" },
+      { art: "revive", text: "Reanima a tu pareja: 3 vidas" },
+      { art: "quota", text: "Cuando caen bastantes, se acaba" },
+    ],
   },
   throne: {
     id: "throne",
@@ -119,16 +145,20 @@ export const GAME_INFO: Readonly<Record<GameId, GameInfo>> = {
     title: "El Trono",
     room: "Sala del Trono",
     tagline: "Solo una pareja reina.",
-    description:
-      "Pisa el círculo dorado para sumar puntos. Empuja con E para tirar rivales al vacío.",
+    description: "Métete en el círculo dorado antes de que se cierre. Empuja con E a los rivales.",
     rules: [
-      "Cada segundo en el círculo suma: 2 puntos si estáis solos, 1 si lo compartís.",
-      "El círculo se encoge y cambia de sitio dos veces: mira el aviso.",
-      "Al final, la mitad de parejas con menos puntos queda eliminada.",
+      "El círculo dura 8 s: quien esté fuera al cerrarse, muere.",
+      "Después aparece cerca y dura un segundo menos.",
+      "Empuja con E para sacar a los rivales.",
     ],
-    teamRule: "Los puntos son de la pareja: cubríos.",
+    teamRule: "Cubríos: dos cuerpos ocupan más círculo.",
     accent: "#B07CE0",
-    durationSeconds: 70,
+    durationSeconds: 60,
+    howTo: [
+      { art: "circle", text: "Dentro del círculo al cerrarse" },
+      { art: "shove", text: "E para empujar rivales" },
+      { art: "circle-move", text: "Reaparece cerca y más rápido" },
+    ],
   },
   "black-card": {
     id: "black-card",
@@ -146,8 +176,36 @@ export const GAME_INFO: Readonly<Record<GameId, GameInfo>> = {
     teamRule: "Pulsa E junto a tu pareja para quitarle la carta y sacrificarte.",
     accent: "#E0663F",
     durationSeconds: 150,
+    howTo: [
+      { art: "card-carry", text: "La carta negra va sobre tu cabeza" },
+      { art: "card-pass", text: "Toca a un rival para pasarla" },
+      { art: "card-burn", text: "Al consumirse, arde quien la lleva" },
+    ],
   },
 };
+
+export const HOW_TO_PLAY: readonly [HowToCard, HowToCard, HowToCard] = [
+  { art: "pair", text: "Juegas en pareja" },
+  { art: "vote", text: "Votad la sala: hay 4 rondas" },
+  { art: "crown", text: "Sobrevive. La última pareja gana" },
+];
+
+export const ELIMINATION_SHARE = 0.2;
+
+export function eliminationQuota(startAlive: number): number {
+  return Math.max(1, Math.round(startAlive * ELIMINATION_SHARE));
+}
+
+export function finishersNeeded(startAlive: number): number {
+  return Math.max(1, startAlive - eliminationQuota(startAlive));
+}
+
+export const ROOM_QUOTA_GAMES: readonly GameId[] = [
+  "suit-memory",
+  "clock-sweep",
+  "throne",
+  "black-card",
+];
 
 export interface ArenaRect {
   minX: number;
@@ -202,14 +260,14 @@ export const CLOCK = {
 export const THRONE = {
   halfSize: 11.5,
   hillRadius: 3.6,
-  warning: 4,
+  minRadius: 2,
+  radiusStep: 0.25,
+  firstSeconds: 8,
+  minSeconds: 3,
+  hopMin: 3,
+  hopMax: 5,
+  warning: 3,
 } as const;
-
-export const THRONE_STAGES = [
-  { until: 0.34, radius: 3.6, x: 0, z: 0 },
-  { until: 0.67, radius: 2.8, x: 5, z: -3.5 },
-  { until: 1, radius: 2.1, x: -4.5, z: 4.5 },
-] as const;
 
 export interface ThroneCircle {
   x: number;
@@ -217,17 +275,50 @@ export interface ThroneCircle {
   radius: number;
 }
 
-export function throneCircle(stage: number, quadrant: number): ThroneCircle {
-  const entry =
-    THRONE_STAGES[Math.max(0, Math.min(stage, THRONE_STAGES.length - 1))] ?? THRONE_STAGES[0];
-  const turn = ((((quadrant % 4) + 4) % 4) * Math.PI) / 2;
-  const cos = Math.round(Math.cos(turn));
-  const sin = Math.round(Math.sin(turn));
+export function throneStageSeconds(stage: number): number {
+  return Math.max(THRONE.minSeconds, THRONE.firstSeconds - Math.max(0, stage));
+}
+
+function hash01(seed: number, step: number, salt: number): number {
+  let value = (Math.imul(seed | 0, 0x9e3779b1) ^ Math.imul(step + 1, 0x85ebca6b) ^ salt) >>> 0;
+  value = Math.imul(value ^ (value >>> 16), 0x7feb352d) >>> 0;
+  value = Math.imul(value ^ (value >>> 15), 0x846ca68b) >>> 0;
+  return ((value ^ (value >>> 16)) >>> 0) / 4294967296;
+}
+
+export function throneCircle(stage: number, seed: number): ThroneCircle {
+  let x = 0;
+  let z = 0;
+  const last = Math.max(0, Math.floor(stage));
+
+  for (let step = 1; step <= last; step += 1) {
+    const radius = Math.max(THRONE.minRadius, THRONE.hillRadius - step * THRONE.radiusStep);
+    const limit = THRONE.halfSize - radius - 1.2;
+    const hop = THRONE.hopMin + hash01(seed, step, 0x51) * (THRONE.hopMax - THRONE.hopMin);
+    const base = hash01(seed, step, 0xa7) * Math.PI * 2;
+    let nextX = x;
+    let nextZ = z;
+
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const angle = base + attempt * (Math.PI / 4);
+      const candidateX = x + Math.cos(angle) * hop;
+      const candidateZ = z + Math.sin(angle) * hop;
+
+      if (Math.abs(candidateX) <= limit && Math.abs(candidateZ) <= limit) {
+        nextX = candidateX;
+        nextZ = candidateZ;
+        break;
+      }
+    }
+
+    x = nextX;
+    z = nextZ;
+  }
 
   return {
-    x: entry.x * cos - entry.z * sin,
-    z: entry.x * sin + entry.z * cos,
-    radius: entry.radius,
+    x,
+    z,
+    radius: Math.max(THRONE.minRadius, THRONE.hillRadius - last * THRONE.radiusStep),
   };
 }
 

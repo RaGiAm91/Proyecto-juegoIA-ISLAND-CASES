@@ -5,6 +5,7 @@ import {
   canStartMatch,
   chooseSpectatorTarget,
   DEFAULT_FILL_TEAMS,
+  eliminationQuota,
   FALL_DEATH_Y,
   firstOpenTeam,
   FRONT_DOOR_POSITION,
@@ -58,10 +59,10 @@ export interface DirectorTimings {
 
 export const DEFAULT_TIMINGS: DirectorTimings = {
   lobbyCountdown: LOBBY_COUNTDOWN_SECONDS,
-  intro: 75,
+  intro: 10 - LOBBY_COUNTDOWN_SECONDS,
   briefing: 38,
   vote: 22,
-  roomIntro: 9,
+  roomIntro: 10,
   result: 9,
   final: 60,
   game: 1,
@@ -116,6 +117,7 @@ export class MatchDirector {
   private game: MiniGame | null = null;
   private gameTime = 0;
   private participants: Contestant[] = [];
+  private startAlive = 0;
   private joinCounter = 0;
   private deathCounter = 0;
   private fxQueue: FxEvent[] = [];
@@ -155,6 +157,18 @@ export class MatchDirector {
 
   get skips(): number {
     return this.humans.filter((player) => player.skipped).length;
+  }
+
+  get quota(): number {
+    return this.phase === MATCH_PHASES.ROOM_PLAY && this.game?.quotaEnds
+      ? eliminationQuota(this.startAlive)
+      : 0;
+  }
+
+  get fallen(): number {
+    return this.phase === MATCH_PHASES.ROOM_PLAY || this.phase === MATCH_PHASES.ROOM_RESULT
+      ? this.participants.filter((player) => !player.alive).length
+      : 0;
   }
 
   get inMatch(): boolean {
@@ -305,8 +319,9 @@ export class MatchDirector {
   skip(id: string): void {
     const player = this.contestants.get(id);
 
-    if (this.phase === MATCH_PHASES.BRIEFING && player && !player.bot) {
+    if (this.phase === MATCH_PHASES.BRIEFING && player && id === this.hostId) {
       player.skipped = true;
+      this.timer = 0;
     }
   }
 
@@ -401,7 +416,7 @@ export class MatchDirector {
         this.updateIntro(dt);
         break;
       case MATCH_PHASES.BRIEFING:
-        if (this.timer <= 0 || (this.humans.length > 0 && this.skips >= this.humans.length)) {
+        if (this.timer <= 0) {
           this.beginVote();
         }
         break;
@@ -709,6 +724,7 @@ export class MatchDirector {
   private beginPlay(): void {
     this.roundStartedAt = this.clock;
     this.gameTime = 0;
+    this.startAlive = this.participants.filter((player) => player.alive).length;
     this.game?.start(this.context());
     this.setPhase(MATCH_PHASES.ROOM_PLAY, this.game?.duration ?? 60);
   }
@@ -739,7 +755,9 @@ export class MatchDirector {
 
     game.update(ctx, dt);
 
-    if (game.isFinished(ctx) || this.gameTime > game.duration + 30) {
+    const quotaMet = game.quotaEnds && ctx.startAlive - ctx.alive().length >= ctx.quota;
+
+    if (quotaMet || game.isFinished(ctx) || this.gameTime > game.duration + 30) {
       game.finish(ctx);
       this.endRoom();
     }
@@ -1002,6 +1020,8 @@ export class MatchDirector {
       participants,
       time: this.gameTime,
       sync: this.sync,
+      startAlive: this.startAlive,
+      quota: eliminationQuota(this.startAlive),
       alive: () => participants.filter((player) => player.alive),
       partnerOf: (player) =>
         participants.find((other) => other !== player && other.team === player.team),

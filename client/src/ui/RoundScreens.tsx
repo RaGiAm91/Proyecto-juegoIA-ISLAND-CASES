@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef } from "react";
 
 import { sfx } from "../game/audio/Sfx";
 import { useGame } from "../game/store";
-import { GameCard } from "./GameCard";
+import { HowToCards } from "./HowToCards";
 import { useCountdownBeeps } from "./hooks";
 import styles from "./Screens.module.css";
 
@@ -40,13 +40,17 @@ export function RoomIntro(): React.JSX.Element | null {
   }
 
   const count = Math.ceil(timer);
+  const info = GAME_INFO[gameId];
 
   return (
     <section className={styles.intro} data-testid="room-intro" data-game={gameId}>
       <p className={styles.eyebrow}>
-        Ronda {round} de {MAX_ROUNDS} · La isla ha elegido
+        Ronda {round} de {MAX_ROUNDS} · {info.room}
       </p>
-      <GameCard id={gameId} detailed />
+      <h2 className={styles.introTitle} style={{ color: info.accent }}>
+        {info.title}
+      </h2>
+      <HowToCards cards={info.howTo} accent={info.accent} testId="room-howto" />
       {count <= 3 && count > 0 && (
         <div key={count} className={styles.count}>
           {count}

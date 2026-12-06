@@ -61,6 +61,8 @@ function snapshotState(state: LiveState): MatchStateView {
     voteCounts: [...state.voteCounts],
     skips: state.skips,
     humans: state.humans,
+    quota: state.quota,
+    fallen: state.fallen,
     winnerTeam: state.winnerTeam,
     game: {
       tag: state.game.tag,

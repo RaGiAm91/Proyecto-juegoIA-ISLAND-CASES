@@ -336,6 +336,14 @@ button.card:disabled {
   animation: fade-in 0.4s both;
 }
 
+.introTitle {
+  margin: 0 0 6px;
+  font-size: clamp(30px, 4vw, 46px);
+  font-weight: 300;
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+
 .count,
 .go {
   position: absolute;

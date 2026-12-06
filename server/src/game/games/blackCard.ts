@@ -16,7 +16,6 @@ export class BlackCardGame extends BaseGame {
   private stage: Stage = "pause";
   private stageTimer = 3;
   private wave = 0;
-  private startCount = 0;
   private readonly dealt = new Map<string, number>();
 
   constructor(scale: number) {
@@ -29,7 +28,6 @@ export class BlackCardGame extends BaseGame {
   }
 
   override start(ctx: GameContext): void {
-    this.startCount = ctx.alive().length;
     this.stage = "pause";
     this.stageTimer = 3;
     this.publish(ctx);
@@ -153,11 +151,7 @@ export class BlackCardGame extends BaseGame {
     const alive = ctx.alive();
     const teams = new Set(alive.map((player) => player.team));
 
-    return (
-      this.wave >= MAX_WAVES ||
-      teams.size <= 1 ||
-      alive.length <= Math.max(2, Math.ceil(this.startCount * 0.6))
-    );
+    return this.wave >= MAX_WAVES || teams.size <= 1 || ctx.startAlive - alive.length >= ctx.quota;
   }
 
   private beginWave(ctx: GameContext): void {

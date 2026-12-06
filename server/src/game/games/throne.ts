@@ -2,8 +2,8 @@ import {
   GAME_INFO,
   MAX_TEAMS,
   THRONE,
-  THRONE_STAGES,
   throneCircle,
+  throneStageSeconds,
   type ThroneCircle,
 } from "@island-cases/shared";
 
@@ -19,17 +19,12 @@ export class ThroneGame extends BaseGame {
   readonly id = "throne" as const;
   private readonly points = new Map<number, number>();
   private readonly awarded = new Map<number, number>();
-  private quadrant = 0;
+  private seed = 0;
   private stage = 0;
+  private stageTimer: number = THRONE.firstSeconds;
 
   constructor(scale: number) {
     super(GAME_INFO.throne.durationSeconds, scale);
-  }
-
-  override start(ctx: GameContext): void {
-    this.quadrant = Math.floor(ctx.rng() * 4);
-    this.stage = 0;
-    this.publish(ctx, "empty", -1);
   }
 
   override spawn(ctx: GameContext): void {
@@ -37,8 +32,14 @@ export class ThroneGame extends BaseGame {
     this.publish(ctx, "empty", -1);
   }
 
+  override start(ctx: GameContext): void {
+    this.seed = Math.floor(ctx.rng() * 0xffff);
+    this.stage = 0;
+    this.stageTimer = throneStageSeconds(0);
+    this.publish(ctx, "empty", -1);
+  }
+
   override update(ctx: GameContext, dt: number): void {
-    this.stage = this.stageAt(ctx.time);
     const onHill = ctx.alive().filter((player) => player.y > -0.3 && this.onHill(ctx, player));
     const teams = new Set(onHill.map((player) => player.team));
     const rate = teams.size === 1 ? 2 : 1;
@@ -62,28 +63,18 @@ export class ThroneGame extends BaseGame {
       }
     }
 
+    this.stageTimer -= dt;
+
+    if (this.stageTimer <= 0) {
+      this.closeCircle(ctx);
+    }
+
     this.publish(ctx, state, holder);
   }
 
-  override finish(ctx: GameContext): void {
-    const aliveTeams = [...new Set(ctx.alive().map((player) => player.team))];
-
-    if (aliveTeams.length < 2) {
-      return;
-    }
-
-    const ranked = aliveTeams
-      .map((team) => ({ team, points: this.points.get(team) ?? 0, tiebreak: ctx.rng() }))
-      .sort((a, b) => a.points - b.points || a.tiebreak - b.tiebreak);
-    const losers = new Set(
-      ranked.slice(0, Math.floor(ranked.length / 2)).map((entry) => entry.team),
-    );
-
-    for (const player of ctx.alive()) {
-      if (losers.has(player.team)) {
-        ctx.eliminate(player, "dethroned");
-      }
-    }
+  override isFinished(ctx: GameContext): boolean {
+    const teams = new Set(ctx.alive().map((player) => player.team));
+    return ctx.time >= this.duration || teams.size <= 1;
   }
 
   override supported(ctx: GameContext, x: number, z: number): boolean {
@@ -120,49 +111,61 @@ export class ThroneGame extends BaseGame {
   }
 
   override botIntent(ctx: GameContext, bot: Contestant): BotIntent {
-    const arenaCenter = { x: ctx.arena.centerX, z: ctx.arena.centerZ };
-    const anticipate = this.nextIn(ctx.time) < THRONE.warning * bot.brain.skill;
-    const goal = this.circle(ctx, anticipate ? this.stage + 1 : this.stage);
-    const center = { x: goal.x, z: goal.z };
+    const current = this.circle(ctx, this.stage);
+    const next = this.circle(ctx, this.stage + 1);
+    const inside = distance(bot, current) <= current.radius - 0.4;
     const rivals = ctx
       .alive()
       .filter((player) => player.team !== bot.team && distance(player, bot) < SHOVE_RANGE * 0.9);
-    const edge = Math.max(Math.abs(bot.x - arenaCenter.x), Math.abs(bot.z - arenaCenter.z));
-    const offset = (bot.joinOrder % 3) - 1;
     const aggression = 0.04 + bot.brain.skill * 0.08;
     const action = bot.cooldown <= 0 && rivals.length > 0 && ctx.rng() < aggression;
+    const closing = this.stageTimer < THRONE.warning;
 
-    if (edge > THRONE.halfSize - 2) {
-      return { ...steerTo(bot, center.x, center.z, 0.5), action };
+    if (closing && inside) {
+      const towardX = next.x - current.x;
+      const towardZ = next.z - current.z;
+      const length = Math.hypot(towardX, towardZ) || 1;
+      const lean = Math.max(0, current.radius - 0.9) * bot.brain.skill;
+
+      return {
+        ...steerTo(
+          bot,
+          current.x + (towardX / length) * lean,
+          current.z + (towardZ / length) * lean,
+          0.4,
+        ),
+        action,
+      };
     }
 
     const rival = nearest(bot, rivals);
 
-    if (rival && this.onHill(ctx, rival) && bot.brain.skill > 0.6) {
+    if (inside && rival && this.onHill(ctx, rival) && bot.brain.skill > 0.6) {
       return { ...steerTo(bot, rival.x, rival.z, 0.8), action };
     }
 
+    const offset = (bot.joinOrder % 3) - 1;
+    const spread = Math.min(0.9, current.radius * 0.35);
+
     return {
-      ...steerTo(bot, center.x + offset * 0.9, center.z + offset * 0.6, 0.6),
+      ...steerTo(bot, current.x + offset * spread, current.z - offset * spread * 0.6, 0.5),
       action,
     };
   }
 
-  private stageAt(time: number): number {
-    const progress = time / this.duration;
-    const index = THRONE_STAGES.findIndex((stage) => progress < stage.until);
-    return index < 0 ? THRONE_STAGES.length - 1 : index;
-  }
+  private closeCircle(ctx: GameContext): void {
+    for (const player of ctx.alive()) {
+      if (!this.onHill(ctx, player)) {
+        ctx.eliminate(player, "dethroned");
+      }
+    }
 
-  private nextIn(time: number): number {
-    const stage = THRONE_STAGES[this.stageAt(time)];
-    return stage && this.stageAt(time) < THRONE_STAGES.length - 1
-      ? stage.until * this.duration - time
-      : Number.POSITIVE_INFINITY;
+    this.stage += 1;
+    this.stageTimer = throneStageSeconds(this.stage);
   }
 
   private circle(ctx: GameContext, stage: number): ThroneCircle {
-    const local = throneCircle(stage, this.quadrant);
+    const local = throneCircle(stage, this.seed);
     return { x: ctx.arena.centerX + local.x, z: ctx.arena.centerZ + local.z, radius: local.radius };
   }
 
@@ -172,13 +175,12 @@ export class ThroneGame extends BaseGame {
   }
 
   private publish(ctx: GameContext, state: string, holder: number): void {
-    const next = this.nextIn(ctx.time);
     ctx.sync.tag = state;
     ctx.sync.n = holder + 1;
     ctx.sync.c = this.stage;
-    ctx.sync.b = this.quadrant;
-    ctx.sync.a = Number.isFinite(next) ? next : Math.max(0, this.duration - ctx.time);
-    ctx.sync.cue = Number.isFinite(next) && next <= THRONE.warning ? "moving" : "";
+    ctx.sync.b = this.seed;
+    ctx.sync.a = Math.max(0, this.stageTimer);
+    ctx.sync.cue = this.stageTimer <= THRONE.warning ? "closing" : "";
     ctx.sync.tiles = Array.from({ length: MAX_TEAMS }, (_, team) =>
       Math.min(255, Math.floor(this.points.get(team) ?? 0)),
     );

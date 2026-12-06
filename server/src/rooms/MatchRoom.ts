@@ -400,6 +400,8 @@ export class MatchRoom extends Room {
     state.gameId = director.gameId;
     state.skips = director.skips;
     state.humans = director.humans.length;
+    state.quota = director.quota;
+    state.fallen = director.fallen;
     state.winnerTeam = director.winnerTeam;
     replaceArray(state.playedGames, director.playedGames);
     replaceArray(state.voteOptions, director.voteOptions);

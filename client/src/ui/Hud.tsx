@@ -2,6 +2,7 @@ import {
   deathCauseLabel,
   GAME_EVENT_BY_ID,
   GAME_INFO,
+  HOW_TO_PLAY,
   isGameId,
   MATCH_PHASES,
   MAX_ROUNDS,
@@ -17,6 +18,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { sfx } from "../game/audio/Sfx";
 import { selectPartner, useGame, useLocalPlayer } from "../game/store";
 import { formatClock, useHeldKey, useTimer } from "./hooks";
+import { HowToCards } from "./HowToCards";
 import styles from "./Hud.module.css";
 
 function aliveTeams(snapshot: MatchStateView): number {
@@ -332,13 +334,10 @@ export function IntroObjective(): React.JSX.Element | null {
   }
 
   return (
-    <div className={styles.objective} data-testid="intro-objective">
-      <p className={styles.toastEyebrow}>Objetivo</p>
-      <strong>Entra en la mansión</strong>
-      <span>
-        Sigue los faroles hasta la puerta principal. El Anfitrión te espera en el vestíbulo.
-      </span>
-    </div>
+    <section className={styles.howTo} data-testid="intro-objective">
+      <p className={styles.toastEyebrow}>Cómo se juega</p>
+      <HowToCards cards={HOW_TO_PLAY} accent="#D4AF37" />
+    </section>
   );
 }
 

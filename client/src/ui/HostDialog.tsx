@@ -49,8 +49,9 @@ export function HostDialog(): React.JSX.Element | null {
   const phase = useGame((state) => state.snapshot?.phase);
   const timer = useGame((state) => state.snapshot?.timer ?? 0);
   const duration = useGame((state) => state.snapshot?.phaseDuration ?? 0);
-  const skips = useGame((state) => state.snapshot?.skips ?? 0);
-  const humans = useGame((state) => state.snapshot?.humans ?? 0);
+  const isHost = useGame(
+    (state) => state.sessionId !== "" && state.snapshot?.hostId === state.sessionId,
+  );
   const voice = useGame((state) => state.settings.voice);
   const volume = useGame((state) => state.settings.volume);
   const network = useGame((state) => state.network);
@@ -100,7 +101,7 @@ export function HostDialog(): React.JSX.Element | null {
   );
 
   const skip = (): void => {
-    if (skipped) {
+    if (skipped || !isHost) {
       return;
     }
 
@@ -109,7 +110,7 @@ export function HostDialog(): React.JSX.Element | null {
     network?.sendSkip();
   };
 
-  useKey("Enter", skip, active);
+  useKey("Enter", skip, active && isHost);
 
   if (!active) {
     return null;
@@ -136,16 +137,18 @@ export function HostDialog(): React.JSX.Element | null {
           ))}
         </div>
       </div>
-      <button
-        type="button"
-        className={styles.skip}
-        onClick={skip}
-        disabled={skipped}
-        data-testid="skip-button"
-      >
-        {skipped ? `Esperando ${skips}/${humans}` : "Saltar"}
-        {!skipped && <kbd>Enter</kbd>}
-      </button>
+      {isHost && (
+        <button
+          type="button"
+          className={styles.skip}
+          onClick={skip}
+          disabled={skipped}
+          data-testid="skip-button"
+        >
+          Saltar
+          <kbd>Enter</kbd>
+        </button>
+      )}
     </section>
   );
 }

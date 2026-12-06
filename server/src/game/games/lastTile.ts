@@ -12,12 +12,8 @@ import type { BotIntent, Contestant, GameContext } from "../types.js";
 import { BaseGame, byTeam, place } from "./base.js";
 
 const RING_WARNING = 3;
-const CAP_HOLD = 2.5;
+const LAST_TILE_HOLD = 1.5;
 
-export function lastTileFallCap(startAlive: number): number {
-  const share = startAlive <= 6 ? 0.5 : startAlive <= 12 ? 0.45 : 0.4;
-  return Math.max(1, Math.round(startAlive * share));
-}
 const RING_SCHEDULE = [
   { ring: 4, at: 0.18 },
   { ring: 3, at: 0.38 },
@@ -34,8 +30,7 @@ export class LastTileGame extends BaseGame {
   private ringIndex = 0;
   private dropTimer = 2;
   private startAlive = 0;
-  private fallCap = 1;
-  private capTimer = -1;
+  private lastTileTimer = 0;
 
   constructor(scale: number) {
     super(GAME_INFO["last-tile"].durationSeconds, scale);
@@ -68,38 +63,36 @@ export class LastTileGame extends BaseGame {
   override start(ctx: GameContext): void {
     this.dropTimer = 2.5;
     this.startAlive = ctx.alive().length;
-    this.fallCap = lastTileFallCap(this.startAlive);
+    this.centerOn(this.pickFinalTile(ctx));
     this.publish(ctx);
+  }
+
+  private pickFinalTile(ctx: GameContext): number {
+    const central = this.tiles
+      .map((_, index) => index)
+      .filter((index) => tileRing(this.layout, index) <= 1);
+    return central[Math.floor(ctx.rng() * central.length)] ?? 0;
+  }
+
+  private centerOn(finalTile: number): void {
+    const cols = this.layout.cols;
+    const finalCol = finalTile % cols;
+    const finalRow = Math.floor(finalTile / cols);
+
+    for (let index = 0; index < this.rings.length; index += 1) {
+      const col = index % cols;
+      const row = Math.floor(index / cols);
+      this.rings[index] = Math.max(Math.abs(col - finalCol), Math.abs(row - finalRow));
+    }
   }
 
   override isFinished(ctx: GameContext): boolean {
     return (
-      ctx.time >= this.duration ||
-      ctx.alive().length === 0 ||
-      (this.capTimer >= 0 && this.capTimer >= CAP_HOLD)
+      ctx.time >= this.duration || ctx.alive().length === 0 || this.lastTileTimer >= LAST_TILE_HOLD
     );
   }
 
   override update(ctx: GameContext, dt: number): void {
-    if (this.capTimer >= 0) {
-      this.capTimer += dt;
-      this.publish(ctx);
-      return;
-    }
-
-    if (this.startAlive - ctx.alive().length >= this.fallCap) {
-      this.capTimer = 0;
-
-      for (let index = 0; index < this.tiles.length; index += 1) {
-        if (this.tiles[index] === TILE_STATE.WARNING) {
-          this.tiles[index] = TILE_STATE.SOLID;
-        }
-      }
-
-      this.publish(ctx);
-      return;
-    }
-
     const progress = ctx.time / this.duration;
 
     for (let index = 0; index < this.tiles.length; index += 1) {
@@ -124,6 +117,10 @@ export class LastTileGame extends BaseGame {
           this.warn(index, RING_WARNING);
         }
       }
+    }
+
+    if (this.tiles.filter((state) => state !== TILE_STATE.GONE).length <= 1) {
+      this.lastTileTimer += dt;
     }
 
     this.dropTimer -= dt;
@@ -259,7 +256,7 @@ export class LastTileGame extends BaseGame {
     const next = RING_SCHEDULE[this.ringIndex];
     ctx.sync.a = next ? Math.max(0, next.at * this.duration - ctx.time) : 0;
     ctx.sync.b = this.startAlive - ctx.alive().length;
-    ctx.sync.c = this.fallCap;
-    ctx.sync.tag = this.capTimer >= 0 ? "cap" : next ? "shrinking" : "final";
+    ctx.sync.c = Math.max(0, this.duration - ctx.time);
+    ctx.sync.tag = next ? "shrinking" : "final";
   }
 }

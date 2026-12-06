@@ -68,6 +68,8 @@ export const MatchState = schema(
     voteCounts: t.array("uint8"),
     skips: t.uint8().default(0),
     humans: t.uint8().default(0),
+    quota: t.uint8().default(0),
+    fallen: t.uint8().default(0),
     winnerTeam: t.int8().default(-1),
     game: GameSyncState,
     players: t.map(PlayerState),
