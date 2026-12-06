@@ -3,7 +3,7 @@ import {
   GAME_INFO,
   SUIT_ORDER,
   tileCenter,
-  tileIndexAt,
+  tileIndexNear,
   tileLayout,
 } from "@island-cases/shared";
 
@@ -109,7 +109,7 @@ export class SuitMemoryGame extends BaseGame {
   }
 
   override supported(_ctx: GameContext, x: number, z: number): boolean {
-    const index = tileIndexAt(this.layout, x, z);
+    const index = tileIndexNear(this.layout, x, z);
     return index >= 0 && !this.isGone(index);
   }
 

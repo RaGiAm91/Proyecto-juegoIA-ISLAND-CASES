@@ -35,7 +35,7 @@ function sparkTexture(scene: Scene): DynamicTexture {
 export class Effects {
   private readonly texture: DynamicTexture;
   private readonly rings: Ring[] = [];
-  private slowTime = 0;
+  private readonly warmRing: Mesh;
   private aberration = 0;
 
   constructor(
@@ -44,6 +44,30 @@ export class Effects {
     private readonly pipeline: DefaultRenderingPipeline | null,
   ) {
     this.texture = sparkTexture(scene);
+    this.warmRing = this.prewarm();
+  }
+
+  private prewarm(): Mesh {
+    const system = new ParticleSystem("fx-prewarm", 1, this.scene);
+    system.particleTexture = this.texture;
+    system.blendMode = ParticleSystem.BLENDMODE_ADD;
+    system.isReady();
+    system.dispose(false);
+
+    const mesh = MeshBuilder.CreateTorus(
+      "fx-prewarm-ring",
+      { diameter: 1, thickness: 0.06, tessellation: 8 },
+      this.scene,
+    );
+    const material = new StandardMaterial("fx-prewarm-ring-material", this.scene);
+    material.emissiveColor = Color3.White();
+    material.disableLighting = true;
+    material.alpha = 0.5;
+    mesh.material = material;
+    mesh.isPickable = false;
+    mesh.isVisible = false;
+    material.forceCompilation(mesh);
+    return mesh;
   }
 
   burst(position: Vector3, colors: [string, string], count = 90, power = 6, life = 1.2): void {
@@ -97,24 +121,11 @@ export class Effects {
 
     if (near || local) {
       this.rig.shake(local ? 0.09 : 0.05, local ? 0.6 : 0.35);
-      this.slowMotion(local ? 1.1 : 0.7);
+      this.aberration = 1;
     }
-  }
-
-  slowMotion(seconds: number): void {
-    this.slowTime = Math.max(this.slowTime, seconds);
-    this.aberration = 1;
-  }
-
-  get timeScale(): number {
-    return this.slowTime > 0 ? 0.35 : 1;
   }
 
   update(dt: number): void {
-    if (this.slowTime > 0) {
-      this.slowTime = Math.max(0, this.slowTime - dt);
-    }
-
     this.aberration = Math.max(0, this.aberration - dt * 1.4);
 
     if (this.pipeline) {
@@ -151,6 +162,8 @@ export class Effects {
     }
 
     this.rings.length = 0;
+    this.warmRing.material?.dispose();
+    this.warmRing.dispose();
     this.texture.dispose();
   }
 }

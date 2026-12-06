@@ -649,7 +649,6 @@ export class MatchScene {
     }
 
     const realDt = Math.min(this.engine.getDeltaTime() / 1000, 0.1);
-    const visualDt = realDt * this.effects.timeScale;
     const state = this.network.state;
 
     if (state && state.phase !== this.lastPhase) {
@@ -671,7 +670,7 @@ export class MatchScene {
 
     const target = this.rig.camera.target;
     this.viewedArena = this.arenas.update(
-      visualDt,
+      realDt,
       state,
       this.localSessionId ?? "",
       target.x,
@@ -707,7 +706,7 @@ export class MatchScene {
     this.roomDetails.syncDoors(openDoors);
     this.syncDoorAudio(openDoors);
     this.roomDetails.updateDoors(realDt);
-    this.syncCharacters(visualDt, realDt, state, zoneId);
+    this.syncCharacters(realDt, state, zoneId);
     this.syncMarkers(state, zoneId);
     this.host.setEnabled(
       !this.viewedArena &&
@@ -1039,7 +1038,6 @@ export class MatchScene {
   }
 
   private syncCharacters(
-    visualDt: number,
     realDt: number,
     state: MatchStateView | null,
     zoneId: string | null,
@@ -1048,7 +1046,7 @@ export class MatchScene {
       return;
     }
 
-    const smoothing = smoothingFactor(REMOTE_INTERPOLATION_RATE, visualDt);
+    const smoothing = smoothingFactor(REMOTE_INTERPOLATION_RATE, realDt);
     const target = this.rig.camera.target;
     const crowded = CROWDED_PHASES.has(state.phase);
 
@@ -1100,7 +1098,7 @@ export class MatchScene {
         carrying: player.carrying,
         safe: player.safe,
       });
-      entry.view.setMoving(entry.speed, root.position.y > 0.05, visualDt);
+      entry.view.setMoving(entry.speed, root.position.y > 0.05, realDt);
       entry.ground +=
         (this.groundAt(root.position.x, root.position.z) - entry.ground) * Math.min(1, realDt * 18);
       entry.view.setGround(entry.ground);

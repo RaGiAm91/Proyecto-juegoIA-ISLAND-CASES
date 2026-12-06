@@ -3,6 +3,8 @@ import {
   GAME_EVENT_BY_ID,
   GAME_INFO,
   HOW_TO_PLAY,
+  INTRO_CARDS_SECONDS,
+  INTRO_FADE_SECONDS,
   isGameId,
   MATCH_PHASES,
   MAX_ROUNDS,
@@ -65,7 +67,9 @@ export function TopBar({ onMenu }: { onMenu: () => void }): React.JSX.Element | 
             <div className={styles.chip}>
               <span>Ronda</span>
               <strong>
-                {snapshot.round}/{MAX_ROUNDS}
+                {snapshot.round > MAX_ROUNDS
+                  ? `Extra ${snapshot.round - MAX_ROUNDS}`
+                  : `${snapshot.round}/${MAX_ROUNDS}`}
               </strong>
             </div>
           )}
@@ -327,18 +331,51 @@ export function HubPanel({ onClose }: { onClose: () => void }): React.JSX.Elemen
 
 export function IntroObjective(): React.JSX.Element | null {
   const phase = useGame((state) => state.snapshot?.phase);
+  const timer = useGame((state) => state.snapshot?.timer ?? 0);
+  const duration = useGame((state) => state.snapshot?.phaseDuration ?? 0);
   const me = useLocalPlayer();
 
   if (phase !== MATCH_PHASES.INTRO || !me?.alive) {
     return null;
   }
 
+  if (duration - timer < INTRO_CARDS_SECONDS) {
+    return (
+      <section className={styles.howTo} data-testid="intro-objective">
+        <p className={styles.toastEyebrow}>Cómo se juega</p>
+        <HowToCards cards={HOW_TO_PLAY} accent="#D4AF37" />
+      </section>
+    );
+  }
+
   return (
-    <section className={styles.howTo} data-testid="intro-objective">
-      <p className={styles.toastEyebrow}>Cómo se juega</p>
-      <HowToCards cards={HOW_TO_PLAY} accent="#D4AF37" />
-    </section>
+    <div className={styles.objective} data-testid="intro-objective">
+      <p className={styles.toastEyebrow}>Objetivo</p>
+      <strong>Ve hacia la mansión</strong>
+      <span>El Anfitrión te espera dentro · {Math.ceil(timer)} s</span>
+    </div>
   );
+}
+
+export function IntroFade(): React.JSX.Element | null {
+  const phase = useGame((state) => state.snapshot?.phase);
+  const timer = useGame((state) => state.snapshot?.timer ?? 0);
+  const duration = useGame((state) => state.snapshot?.phaseDuration ?? 0);
+  let opacity = 0;
+
+  if (phase === MATCH_PHASES.INTRO) {
+    opacity = 1 - timer / INTRO_FADE_SECONDS;
+  } else if (phase === MATCH_PHASES.BRIEFING) {
+    opacity = 1 - (duration - timer) / INTRO_FADE_SECONDS;
+  }
+
+  opacity = Math.max(0, Math.min(1, opacity));
+
+  if (opacity <= 0) {
+    return null;
+  }
+
+  return <div className={styles.fade} style={{ opacity }} aria-hidden="true" />;
 }
 
 export function Scoreboard(): React.JSX.Element | null {

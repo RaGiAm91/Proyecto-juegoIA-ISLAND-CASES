@@ -36,8 +36,17 @@ export const MATCH_PHASES = {
 } as const;
 
 export const MAX_ROUNDS = 4;
+
+export function roundLabel(round: number): string {
+  return round > MAX_ROUNDS
+    ? `Ronda extra ${round - MAX_ROUNDS}`
+    : `Ronda ${round} de ${MAX_ROUNDS}`;
+}
 export const DEFAULT_FILL_TEAMS = 8;
 export const LOBBY_COUNTDOWN_SECONDS = 4;
+export const INTRO_CARDS_SECONDS = 6;
+export const INTRO_WALK_SECONDS = 6;
+export const INTRO_FADE_SECONDS = 0.9;
 
 export const GRAVITY = 24;
 export const JUMP_SPEED = 8;

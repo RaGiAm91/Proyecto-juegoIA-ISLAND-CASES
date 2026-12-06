@@ -1,3 +1,5 @@
+ctr + shift + v para verlo mejor
+
 **primer prompt Adil:**
 STANDING RULES (save this section into GEMINI.md in the repo root; create it, or append without overwriting anything already there):
 
@@ -206,3 +208,16 @@ same animation from before i sent today's prompt, bump up the speed, desynch bet
 right now the characters are not running nor walking they are ruuning as if they are fucking jumping, i dont remember telling you to change the fucking animation. tell me the commit where the batch in picture was made and complete, before implementing the first 3d charachters,
 
 Continue on branch feature/playtest-fixes. Fix ONE bug: the character plays a jumping motion instead of walking or running and also eating the ground, i dont want to prompt you anymore, this has to be my final fucking one, im done with this shit
+
+**adil prompt**
+
+the la agoja room should be played in less time, maybe in 1 minute or 1m 10s , that time change i prefer in the beginning of the game that theres an instruction of how the games are being played, right now players wont know what the game is about in first glance because there are thousands of texts everywhere, maybe three cards in the before starting the game with images would be a better fit, also the bots in there are glitching. like they are in the same position rotating endlessly until the clock line arrives and they jump, the three card images should be in the beginning of every room, also right now it has unlimited revive teammate, it should be capped to 3 lifes or 3 revives per team
+
+when the anfitrion is talking i should be the only one who can click skip, right now to skip it all the players have to click skip i think,
+
+after everyone is ready right now it gives two minutes before the anfitrion starts talking, it should be capped to 10s after everyone clicks ready and i click ready the app takes us to the anfitrion for him to start the guide in 10s not 1 minute, then he starts guiding, right now everyone has to enter the mansion for it to start, not optimal,
+
+the game shoud depend on how couples die, right now everyone is potentially could die in a room, for example if we are twnety player on each room of the rooms we play 4 has to die in order for the game to stop, if those 4 didnt die then we continue till the end of the game and go to another one, depending on how many players are in the game, you should be very smart about this, for example in the red cards room i think its well done, i played it last time, the room where the card above your head if you have it you get eliminated, that one when 4 died the game stopped, which was ideal. for example the red and green light room, if all players survived or reached the line before the time ends, people who havent reached the end dies, even when timer is still on, for example if we were 20 and all those 16 made itt first, the four outside the line gets eliminated, red and green light room dont have to stop when 4 players die, do a rule that calculates a count x players and when it devides or calculates how many players gets cut before stopping the game. the room where blocks gets red and starts falliing untill the last block that one also gets exccluded from 4 players rule, that one continues till the end even when players are dying or surviving.
+the long ass game that has that circle and people push each other out of the circle with E, it needs adjustments, the game should be same circle and rules, but the circle only lastss 8 seconds, whoever out is eliminated same rules, only this time if the y numbers of player eliminated not reached then circle spawns in another location in the room and it lasts 7s, then 6s and down, but it should not resawnd in a far area from where it was so those seconds are not wasted trying to get to the circle.
+
+change at under no circumstances the camera movments, the players, the animations, only what i asked for.
