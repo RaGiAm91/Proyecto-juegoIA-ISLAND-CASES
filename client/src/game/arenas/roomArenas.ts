@@ -470,11 +470,19 @@ export function buildThroneArena(scene: Scene): ArenaInstance {
       const active = frame.state.gameId === "throne";
       const holder = active ? frame.state.game.n - 1 : -1;
       const contested = active && frame.state.game.tag === "contested";
-      const color = holder >= 0 ? teamColor(holder) : contested ? "#FF4D5E" : PALETTE.gold;
-      const pulse = 0.5 + Math.abs(Math.sin(frame.time * (contested ? 10 : 2))) * 0.6;
+      const closing = active && frame.state.game.cue === "closing";
+      const color = closing
+        ? "#FF4D5E"
+        : holder >= 0
+          ? teamColor(holder)
+          : contested
+            ? "#FF4D5E"
+            : PALETTE.gold;
+      const pulse =
+        0.5 + Math.abs(Math.sin(frame.time * (closing ? 14 : contested ? 10 : 2))) * 0.6;
       const stage = active ? frame.state.game.c : 0;
-      const quadrant = active ? frame.state.game.b : 0;
-      const current = throneCircle(stage, quadrant);
+      const seed = active ? frame.state.game.b : 0;
+      const current = throneCircle(stage, seed);
       const target = Vector3.Lerp(
         dais.position,
         new Vector3(current.x, 0.02, current.z),
@@ -484,11 +492,10 @@ export function buildThroneArena(scene: Scene): ArenaInstance {
       const radius = dais.scaling.x + (current.radius - dais.scaling.x) * Math.min(1, frame.dt * 6);
       dais.scaling.set(radius, 1, radius);
       beam.position.set(dais.position.x, 4, dais.position.z);
-      const moving = active && frame.state.game.cue === "moving";
-      ghost.isVisible = moving;
+      ghost.isVisible = closing;
 
-      if (moving) {
-        const next = throneCircle(stage + 1, quadrant);
+      if (closing) {
+        const next = throneCircle(stage + 1, seed);
         ghost.position.set(next.x, 0.08, next.z);
         ghost.scaling.set(next.radius, 1, next.radius);
         ghostMaterial.alpha = 0.4 + Math.abs(Math.sin(frame.time * 6)) * 0.6;

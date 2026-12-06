@@ -1,4 +1,4 @@
-import type { GameId } from "@island-cases/shared";
+import { ROOM_QUOTA_GAMES, type GameId } from "@island-cases/shared";
 
 import { steerTo } from "../bots.js";
 import type { BotIntent, Contestant, GameContext, MiniGame } from "../types.js";
@@ -72,6 +72,10 @@ export abstract class BaseGame implements MiniGame {
 
   constructor(baseDuration: number, scale: number) {
     this.duration = baseDuration * scale;
+  }
+
+  get quotaEnds(): boolean {
+    return ROOM_QUOTA_GAMES.includes(this.id);
   }
 
   abstract spawn(ctx: GameContext): void;

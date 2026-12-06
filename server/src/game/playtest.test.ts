@@ -1,14 +1,20 @@
 import {
+  eliminationQuota,
+  finishersNeeded,
   FRONT_DOOR_ID,
   getActiveMansionObstacles,
   MATCH_PHASES,
+  THRONE,
   throneCircle,
+  TILE_STATE,
+  tileLayout,
+  tileRing,
+  throneStageSeconds,
   type GameId,
 } from "@island-cases/shared";
 import { describe, expect, it } from "vitest";
 
 import { simulate } from "../tools/blackCardSim.js";
-import { lastTileFallCap } from "./games/lastTile.js";
 import { MatchDirector } from "./MatchDirector.js";
 
 const DT = 1 / 20;
@@ -63,29 +69,80 @@ export function playRoom(
   return { director, playTime, startAlive };
 }
 
-describe("La Última Baldosa cap", () => {
-  it("scales the fall cap with the player count", () => {
-    expect(lastTileFallCap(2)).toBe(1);
-    expect(lastTileFallCap(6)).toBe(3);
-    expect(lastTileFallCap(12)).toBe(5);
-    expect(lastTileFallCap(20)).toBe(8);
+function aliveCount(director: MatchDirector): number {
+  return [...director.contestants.values()].filter((player) => player.alive).length;
+}
+
+describe("room elimination quota", () => {
+  it("cuts one player in five", () => {
+    expect(eliminationQuota(20)).toBe(4);
+    expect(eliminationQuota(10)).toBe(2);
+    expect(eliminationQuota(4)).toBe(1);
+    expect(finishersNeeded(20)).toBe(16);
   });
 
-  for (const seed of [3, 11, 29]) {
-    it(`ends by the cap or within 90 s (seed ${seed})`, () => {
-      const { director, playTime, startAlive } = playRoom("last-tile", seed);
-      const alive = [...director.contestants.values()].filter((player) => player.alive).length;
+  for (const gameId of ["clock-sweep", "suit-memory", "black-card"] as const) {
+    it(`${gameId} stops once the quota falls or at its time limit`, () => {
+      const { director, playTime, startAlive } = playRoom(gameId, 7);
+      const fallen = startAlive - aliveCount(director);
 
-      expect(playTime).toBeLessThanOrEqual(91);
-      expect(startAlive - alive).toBeLessThanOrEqual(lastTileFallCap(startAlive) + 3);
-      expect(alive).toBeGreaterThan(0);
+      expect(aliveCount(director)).toBeGreaterThan(0);
+
+      if (playTime < 60) {
+        expect(fallen).toBeGreaterThanOrEqual(eliminationQuota(startAlive));
+      }
     });
   }
 });
 
+describe("La Última Baldosa", () => {
+  for (const seed of [3, 11, 29]) {
+    it(`ends when only one tile is left or at 90 s (seed ${seed})`, () => {
+      const { director, playTime } = playRoom("last-tile", seed);
+
+      expect(aliveCount(director)).toBeGreaterThan(0);
+      expect(playTime).toBeLessThanOrEqual(91);
+
+      if (playTime < 89) {
+        expect(director.sync.n).toBeLessThanOrEqual(1);
+      }
+    });
+  }
+
+  it("leaves a different central tile standing from game to game", () => {
+    const layout = tileLayout("last-tile");
+    const survivors = [3, 11, 29, 41, 57].map((seed) => {
+      const { director } = playRoom("last-tile", seed);
+      return director.sync.tiles.findIndex((state) => state !== TILE_STATE.GONE);
+    });
+
+    expect(survivors.every((index) => index >= 0 && tileRing(layout, index) <= 1)).toBe(true);
+    expect(new Set(survivors).size).toBeGreaterThan(1);
+  });
+});
+
+describe("El Retrato Observa", () => {
+  it("eliminates whoever has not crossed once enough players are through", () => {
+    const { director, startAlive } = playRoom("red-light", 5);
+
+    expect(aliveCount(director)).toBeLessThanOrEqual(finishersNeeded(startAlive) + 2);
+    expect([...director.contestants.values()].every((player) => !player.alive || player.safe)).toBe(
+      true,
+    );
+  });
+});
+
+describe("Las Agujas del Reloj", () => {
+  it("lasts at most 70 s", () => {
+    const { playTime } = playRoom("clock-sweep", 23);
+
+    expect(playTime).toBeLessThanOrEqual(71);
+  });
+});
+
 describe("La Carta Negra fairness", () => {
   it("deals the card fairly and lets a rule follower survive most rounds", () => {
-    const runs = Array.from({ length: 24 }, (_, index) => simulate("human", index * 131 + 7));
+    const runs = Array.from({ length: 80 }, (_, index) => simulate("human", index * 131 + 7));
     const dealt = runs.reduce((sum, run) => sum + run.startsWithCard, 0);
     const waves = runs.reduce((sum, run) => sum + run.waves, 0);
     const survival = runs.filter((run) => run.survived).length / runs.length;
@@ -95,21 +152,35 @@ describe("La Carta Negra fairness", () => {
   }, 30_000);
 });
 
-describe("El Trono pacing", () => {
-  it("lasts about 70 s", () => {
-    const { director, playTime } = playRoom("throne", 17);
-    const round = director.latestResults?.rounds ?? director.results.rounds;
-
-    expect(playTime).toBeGreaterThan(60);
-    expect(playTime).toBeLessThanOrEqual(76);
-    expect(round.at(-1)?.gameId).toBe("throne");
+describe("El Trono", () => {
+  it("starts at 8 s and loses a second each circle", () => {
+    expect([0, 1, 2, 3, 5, 9].map(throneStageSeconds)).toEqual([8, 7, 6, 5, 3, 3]);
   });
 
-  it("shrinks and relocates the circle in three stages", () => {
-    const stages = [0, 1, 2].map((stage) => throneCircle(stage, 1));
+  it("moves the circle a short hop each time and keeps it on the platform", () => {
+    for (const seed of [1, 77, 4096]) {
+      for (let stage = 1; stage < 12; stage += 1) {
+        const previous = throneCircle(stage - 1, seed);
+        const next = throneCircle(stage, seed);
+        const hop = Math.hypot(next.x - previous.x, next.z - previous.z);
 
-    expect(stages[0]?.radius).toBeGreaterThan(stages[1]?.radius ?? 0);
-    expect(stages[1]?.radius).toBeGreaterThan(stages[2]?.radius ?? 0);
-    expect(Math.hypot(stages[1]?.x ?? 0, stages[1]?.z ?? 0)).toBeGreaterThan(3);
+        expect(hop).toBeLessThanOrEqual(THRONE.hopMax + 0.01);
+        expect(next.radius).toBeLessThanOrEqual(previous.radius);
+        expect(Math.abs(next.x) + next.radius).toBeLessThan(THRONE.halfSize);
+        expect(Math.abs(next.z) + next.radius).toBeLessThan(THRONE.halfSize);
+      }
+    }
+  });
+
+  it("ends when the quota falls", () => {
+    const { director, playTime, startAlive } = playRoom("throne", 17);
+    const fallen = startAlive - aliveCount(director);
+
+    expect(director.results.rounds.at(-1)?.gameId).toBe("throne");
+    expect(playTime).toBeLessThanOrEqual(61);
+
+    if (playTime < 59) {
+      expect(fallen).toBeGreaterThanOrEqual(eliminationQuota(startAlive));
+    }
   });
 });
