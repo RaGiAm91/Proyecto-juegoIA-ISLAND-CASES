@@ -148,7 +148,7 @@ export const GAME_INFO: Readonly<Record<GameId, GameInfo>> = {
     description: "Métete en el círculo dorado antes de que se cierre. Empuja con E a los rivales.",
     rules: [
       "El círculo dura 8 s: quien esté fuera al cerrarse, muere.",
-      "Después aparece cerca y dura un segundo menos.",
+      "Después reaparece a unos 8 m y dura un segundo menos.",
       "Empuja con E para sacar a los rivales.",
     ],
     teamRule: "Cubríos: dos cuerpos ocupan más círculo.",
@@ -157,7 +157,7 @@ export const GAME_INFO: Readonly<Record<GameId, GameInfo>> = {
     howTo: [
       { art: "circle", text: "Dentro del círculo al cerrarse" },
       { art: "shove", text: "E para empujar rivales" },
-      { art: "circle-move", text: "Reaparece cerca y más rápido" },
+      { art: "circle-move", text: "Reaparece a 8 m y dura menos" },
     ],
   },
   "black-card": {
@@ -186,7 +186,7 @@ export const GAME_INFO: Readonly<Record<GameId, GameInfo>> = {
 
 export const HOW_TO_PLAY: readonly [HowToCard, HowToCard, HowToCard] = [
   { art: "pair", text: "Juegas en pareja" },
-  { art: "vote", text: "Votad la sala: hay 4 rondas" },
+  { art: "vote", text: "Votad la sala: 4 rondas, más si nadie gana" },
   { art: "crown", text: "Sobrevive. La última pareja gana" },
 ];
 
@@ -239,7 +239,7 @@ function box(id: string, x: number, z: number, halfX: number, halfZ = halfX): Ob
 
 export const TILE_GRID = {
   "last-tile": { cols: 9, rows: 9, size: 2.6, gap: 0.12 },
-  "suit-memory": { cols: 4, rows: 4, size: 3.4, gap: 0.3 },
+  "suit-memory": { cols: 4, rows: 4, size: 3.4, gap: 0.12 },
 } as const;
 
 export type TileGameId = keyof typeof TILE_GRID;
@@ -264,8 +264,8 @@ export const THRONE = {
   radiusStep: 0.25,
   firstSeconds: 8,
   minSeconds: 3,
-  hopMin: 3,
-  hopMax: 5,
+  hopMin: 7,
+  hopMax: 9,
   warning: 3,
 } as const;
 
@@ -299,8 +299,8 @@ export function throneCircle(stage: number, seed: number): ThroneCircle {
     let nextX = x;
     let nextZ = z;
 
-    for (let attempt = 0; attempt < 8; attempt += 1) {
-      const angle = base + attempt * (Math.PI / 4);
+    for (let attempt = 0; attempt < 16; attempt += 1) {
+      const angle = base + attempt * (Math.PI / 8);
       const candidateX = x + Math.cos(angle) * hop;
       const candidateZ = z + Math.sin(angle) * hop;
 
@@ -473,6 +473,27 @@ export function tileIndexAt(layout: TileLayout, x: number, z: number): number {
   return row * layout.cols + col;
 }
 
+export function tileIndexNear(layout: TileLayout, x: number, z: number): number {
+  const pitch = layout.size + layout.gap;
+  const localX = x - layout.originX + layout.gap / 2;
+  const localZ = z - layout.originZ + layout.gap / 2;
+  const tolerance = 0.18;
+
+  if (
+    localX < -tolerance ||
+    localZ < -tolerance ||
+    localX > layout.cols * pitch + tolerance ||
+    localZ > layout.rows * pitch + tolerance
+  ) {
+    return -1;
+  }
+
+  const col = Math.min(layout.cols - 1, Math.max(0, Math.floor(localX / pitch)));
+  const row = Math.min(layout.rows - 1, Math.max(0, Math.floor(localZ / pitch)));
+
+  return row * layout.cols + col;
+}
+
 export function tileRing(layout: TileLayout, index: number): number {
   const col = index % layout.cols;
   const row = Math.floor(index / layout.cols);
@@ -549,7 +570,7 @@ export function isFloorAt(gameId: string, sync: FloorSync, x: number, z: number)
       return index >= 0 && sync.tiles[index] !== TILE_STATE.GONE;
     }
     case "suit-memory": {
-      const index = tileIndexAt(tileLayout("suit-memory"), x, z);
+      const index = tileIndexNear(tileLayout("suit-memory"), x, z);
       return index >= 0 && !decodeSuitTile(sync.tiles[index] ?? 0).gone;
     }
     case "clock-sweep": {

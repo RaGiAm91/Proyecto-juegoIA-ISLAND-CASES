@@ -109,14 +109,19 @@ describe("La Última Baldosa", () => {
     });
   }
 
-  it("leaves a different central tile standing from game to game", () => {
+  it("leaves a different off-center tile standing from game to game", () => {
     const layout = tileLayout("last-tile");
     const survivors = [3, 11, 29, 41, 57].map((seed) => {
       const { director } = playRoom("last-tile", seed);
       return director.sync.tiles.findIndex((state) => state !== TILE_STATE.GONE);
     });
 
-    expect(survivors.every((index) => index >= 0 && tileRing(layout, index) <= 1)).toBe(true);
+    expect(
+      survivors.every((index) => {
+        const ring = index >= 0 ? tileRing(layout, index) : -1;
+        return ring >= 1 && ring <= 2;
+      }),
+    ).toBe(true);
     expect(new Set(survivors).size).toBeGreaterThan(1);
   });
 });
@@ -157,13 +162,14 @@ describe("El Trono", () => {
     expect([0, 1, 2, 3, 5, 9].map(throneStageSeconds)).toEqual([8, 7, 6, 5, 3, 3]);
   });
 
-  it("moves the circle a short hop each time and keeps it on the platform", () => {
+  it("moves the circle about 8 m each time and keeps it on the platform", () => {
     for (const seed of [1, 77, 4096]) {
       for (let stage = 1; stage < 12; stage += 1) {
         const previous = throneCircle(stage - 1, seed);
         const next = throneCircle(stage, seed);
         const hop = Math.hypot(next.x - previous.x, next.z - previous.z);
 
+        expect(hop).toBeGreaterThanOrEqual(THRONE.hopMin - 0.01);
         expect(hop).toBeLessThanOrEqual(THRONE.hopMax + 0.01);
         expect(next.radius).toBeLessThanOrEqual(previous.radius);
         expect(Math.abs(next.x) + next.radius).toBeLessThan(THRONE.halfSize);

@@ -2,7 +2,7 @@ import {
   GAME_INFO,
   isGameId,
   MATCH_PHASES,
-  MAX_ROUNDS,
+  roundLabel,
   teamColor,
   teamName,
   type PlayerView,
@@ -45,7 +45,7 @@ export function RoomIntro(): React.JSX.Element | null {
   return (
     <section className={styles.intro} data-testid="room-intro" data-game={gameId}>
       <p className={styles.eyebrow}>
-        Ronda {round} de {MAX_ROUNDS} · {info.room}
+        {roundLabel(round)} · {info.room}
       </p>
       <h2 className={styles.introTitle} style={{ color: info.accent }}>
         {info.title}

@@ -3,7 +3,6 @@ import {
   GAME_IDS,
   getActiveMansionObstacles,
   MATCH_PHASES,
-  MAX_ROUNDS,
   type GameId,
 } from "@island-cases/shared";
 import { describe, expect, it } from "vitest";
@@ -189,7 +188,11 @@ describe("MatchDirector full match", () => {
 
       expect(results?.status).toBe("ended");
       expect(results?.rounds.length).toBeGreaterThanOrEqual(1);
-      expect(results?.rounds.length).toBeLessThanOrEqual(MAX_ROUNDS);
+      expect(results?.rounds.length).toBeLessThanOrEqual(GAME_IDS.length);
+
+      if ((results?.rounds.length ?? 0) < GAME_IDS.length) {
+        expect(results?.teams.filter((team) => team.alive)).toHaveLength(1);
+      }
       expect(new Set(results?.rounds.map((round) => round.gameId)).size).toBe(
         results?.rounds.length,
       );

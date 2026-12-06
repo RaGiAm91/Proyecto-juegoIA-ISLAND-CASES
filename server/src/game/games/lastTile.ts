@@ -13,6 +13,7 @@ import { BaseGame, byTeam, place } from "./base.js";
 
 const RING_WARNING = 3;
 const LAST_TILE_HOLD = 1.5;
+const PAIR_DROP_CHANCE = 0.6;
 
 const RING_SCHEDULE = [
   { ring: 4, at: 0.18 },
@@ -70,7 +71,10 @@ export class LastTileGame extends BaseGame {
   private pickFinalTile(ctx: GameContext): number {
     const central = this.tiles
       .map((_, index) => index)
-      .filter((index) => tileRing(this.layout, index) <= 1);
+      .filter((index) => {
+        const ring = tileRing(this.layout, index);
+        return ring >= 1 && ring <= 2;
+      });
     return central[Math.floor(ctx.rng() * central.length)] ?? 0;
   }
 
@@ -127,7 +131,11 @@ export class LastTileGame extends BaseGame {
 
     if (this.dropTimer <= 0) {
       this.dropTimer = 1.3 - 0.95 * Math.min(1, progress);
-      this.dropRandomTile(ctx, 1.45 - 0.5 * Math.min(1, progress));
+      const count = ctx.rng() < PAIR_DROP_CHANCE ? 2 : 1;
+
+      for (let drop = 0; drop < count; drop += 1) {
+        this.dropRandomTile(ctx, 1.45 - 0.5 * Math.min(1, progress));
+      }
     }
 
     this.publish(ctx);

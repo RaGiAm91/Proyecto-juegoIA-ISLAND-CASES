@@ -13,6 +13,7 @@ import {
   DeathScreen,
   HubPanel,
   InteractionPrompt,
+  IntroFade,
   IntroObjective,
   KillFeed,
   PartnerCard,
@@ -204,6 +205,7 @@ export default function App(): React.JSX.Element {
           <DeathScreen hidden={fullscreen} />
           {inLobby && <Lobby />}
           <HostDialog />
+          <IntroFade />
           <VoteScreen />
           <RoomIntro />
           <RoundResult />

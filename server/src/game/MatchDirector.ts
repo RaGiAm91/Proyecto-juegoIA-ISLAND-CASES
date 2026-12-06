@@ -12,13 +12,14 @@ import {
   GAME_IDS,
   hallSlot,
   HOST_POSITION,
+  INTRO_CARDS_SECONDS,
+  INTRO_WALK_SECONDS,
   isGameId,
   isInStartRoom,
   islandSpawnPoint,
   LOBBY_COUNTDOWN_SECONDS,
   MATCH_PHASES,
   MAX_PLAYERS,
-  MAX_ROUNDS,
   MAX_TEAMS,
   NO_TEAM,
   planBots,
@@ -59,7 +60,7 @@ export interface DirectorTimings {
 
 export const DEFAULT_TIMINGS: DirectorTimings = {
   lobbyCountdown: LOBBY_COUNTDOWN_SECONDS,
-  intro: 10 - LOBBY_COUNTDOWN_SECONDS,
+  intro: INTRO_CARDS_SECONDS + INTRO_WALK_SECONDS,
   briefing: 38,
   vote: 22,
   roomIntro: 10,
@@ -821,7 +822,7 @@ export class MatchDirector {
 
     this.game = null;
 
-    if (aliveTeams.size <= 1 || this.round >= MAX_ROUNDS || this.playedGames.length >= 6) {
+    if (aliveTeams.size <= 1 || this.playedGames.length >= GAME_IDS.length) {
       this.finishMatch();
       return;
     }
@@ -1016,7 +1017,7 @@ export class MatchDirector {
     return {
       rng: this.rng,
       arena: ARENAS[gameId],
-      finalRound: this.round >= MAX_ROUNDS,
+      finalRound: this.playedGames.length >= GAME_IDS.length,
       participants,
       time: this.gameTime,
       sync: this.sync,

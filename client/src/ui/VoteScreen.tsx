@@ -1,4 +1,4 @@
-import { GAME_INFO, isGameId, MATCH_PHASES, MAX_ROUNDS, type GameId } from "@island-cases/shared";
+import { GAME_INFO, isGameId, MATCH_PHASES, roundLabel, type GameId } from "@island-cases/shared";
 import { useEffect, useState } from "react";
 
 import { sfx } from "../game/audio/Sfx";
@@ -64,7 +64,7 @@ export function VoteScreen(): React.JSX.Element | null {
     <section className={styles.vote} data-testid="vote-screen">
       <header className={styles.voteHeader}>
         <p className={styles.eyebrow}>
-          Ronda {Math.min(MAX_ROUNDS, round + 1)} de {MAX_ROUNDS} ·{" "}
+          {roundLabel(round + 1)} ·{" "}
           {snapshot.playedGames.length === 0
             ? "Primera votación"
             : `${snapshot.playedGames.length} salas ya jugadas`}
