@@ -136,6 +136,7 @@ export default function App(): React.JSX.Element {
       store.set({ network, results: null, feed: [] });
 
       try {
+        await scene.whenReady();
         await network.connect(name, {
           onStatus: (status, message) =>
             useGame.getState().set({ status, statusMessage: message ?? "" }),

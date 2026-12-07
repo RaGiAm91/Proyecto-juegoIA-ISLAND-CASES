@@ -283,7 +283,7 @@ export class MatchRoom extends Room {
 
   override onDrop(client: Client, _code: CloseCode): void {
     this.director.setConnected(client.sessionId, false);
-    this.allowReconnection(client, 30);
+    this.allowReconnection(client, 30).catch(() => undefined);
     this.syncState();
   }
 

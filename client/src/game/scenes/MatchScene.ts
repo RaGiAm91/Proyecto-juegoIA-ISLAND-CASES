@@ -564,6 +564,21 @@ export class MatchScene {
     this.rig.releasePointer();
   }
 
+  async whenReady(timeoutMs = 25_000): Promise<void> {
+    const ready = this.scene
+      .whenReadyAsync()
+      .then(
+        () =>
+          new Promise<void>((resolve) => {
+            this.scene.onAfterRenderObservable.addOnce(() => resolve());
+          }),
+      )
+      .catch(() => undefined);
+    const timeout = new Promise<void>((resolve) => setTimeout(resolve, timeoutMs));
+
+    await Promise.race([ready, timeout]);
+  }
+
   setVolume(volume: number): void {
     this.ambientAudio.setMasterVolume(volume);
     sfx.setVolume(volume);
