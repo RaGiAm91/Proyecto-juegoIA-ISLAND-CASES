@@ -1,4 +1,5 @@
 export * from "./clues.js";
+export * from "./details.js";
 export * from "./doors.js";
 export * from "./events.js";
 export * from "./games.js";

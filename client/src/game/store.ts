@@ -1,6 +1,7 @@
 import type {
   FxEvent,
   HubPanelPayload,
+  MansionDetail,
   MatchResults,
   MatchStateView,
   PlayerView,
@@ -33,6 +34,7 @@ interface GameStore {
   feed: FeedItem[];
   focus: InteractionFocus | null;
   hubPanel: HubPanelPayload | null;
+  detail: MansionDetail | null;
   stats: SceneStats;
   spectating: { targetId: string; free: boolean };
   settings: Settings;
@@ -66,6 +68,7 @@ export const useGame = create<GameStore>()((set) => ({
   feed: [],
   focus: null,
   hubPanel: null,
+  detail: null,
   stats: { fps: 0, players: 0 },
   spectating: { targetId: "", free: false },
   settings: loadSettings(),

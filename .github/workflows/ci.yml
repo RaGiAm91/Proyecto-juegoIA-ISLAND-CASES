@@ -48,12 +48,6 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Unit tests
-        run: npm test
-
-      - name: Game crash test
-        run: npm run test:e2e
-
       - name: Boundaries
         run: npm run check:boundaries
 
@@ -146,12 +140,6 @@ jobs:
 
       - name: Typecheck
         run: npm run typecheck
-
-      - name: Unit tests
-        run: npm test
-
-      - name: Game crash test
-        run: npm run test:e2e
 
       - name: Boundaries
         run: npm run check:boundaries

@@ -13,7 +13,7 @@ export const CLUES: readonly ClueDefinition[] = [
     id: "guest-book",
     title: "Libro de visitas",
     detail:
-      "La última firma está fechada el 14 de octubre de 1954 y no corresponde a ningún huésped conocido.",
+      "El vestíbulo conserva el libro de visitas de la mansión: las firmas de los invitados de la última cena de 1954, todas con la misma tinta.",
     x: -6,
     z: -2.2,
   },
@@ -21,7 +21,7 @@ export const CLUES: readonly ClueDefinition[] = [
     id: "mantel-letter",
     title: "Carta junto a la chimenea",
     detail:
-      "Una carta sin enviar menciona una llave escondida antes de que la isla quedara aislada.",
+      "Sobre la repisa de la chimenea de la biblioteca descansa una carta sin enviar; el papel aún huele a tabaco y a sal.",
     x: -6.4,
     z: 8,
   },
@@ -29,7 +29,7 @@ export const CLUES: readonly ClueDefinition[] = [
     id: "table-ledger",
     title: "Libro de cuentas",
     detail:
-      "El registro de la mansión anota una partida para seis personas, pero solo hay cuatro sillas.",
+      "El libro de cuentas anota los gastos de una casa preparada para seis comensales y una servidumbre que ya no está.",
     x: 0,
     z: 2.8,
   },
@@ -37,7 +37,7 @@ export const CLUES: readonly ClueDefinition[] = [
     id: "window-photograph",
     title: "Fotografía junto a la ventana",
     detail:
-      "La fotografía muestra la mansión con una torre que ya no existe en el blockout actual.",
+      "La ventana de la galería enmarca el jardín; a su lado, una fotografía muestra la mansión con la torre que hoy ya no existe.",
     x: 5.5,
     z: 8.6,
   },
