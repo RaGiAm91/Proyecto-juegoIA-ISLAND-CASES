@@ -37,6 +37,11 @@ export class Effects {
   private readonly rings: Ring[] = [];
   private readonly warmRing: Mesh;
   private aberration = 0;
+  private slowTime = 0;
+
+  get timeScale(): number {
+    return this.slowTime > 0 ? 0.35 : 1;
+  }
 
   constructor(
     private readonly scene: Scene,
@@ -126,6 +131,10 @@ export class Effects {
   }
 
   update(dt: number): void {
+    if (this.slowTime > 0) {
+      this.slowTime = Math.max(0, this.slowTime - dt);
+    }
+
     this.aberration = Math.max(0, this.aberration - dt * 1.4);
 
     if (this.pipeline) {

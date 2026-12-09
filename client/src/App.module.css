@@ -35,3 +35,61 @@
 .hud a {
   pointer-events: auto;
 }
+
+.gameControls {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 50;
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  align-items: center;
+}
+
+.fullscreenButton,
+.settingsButton {
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(214, 178, 106, 0.55);
+  border-radius: 10px;
+  background: rgba(12, 10, 14, 0.6);
+  color: #d6b26a;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.fullscreenButton svg,
+.settingsButton {
+  width: 22px;
+  height: 22px;
+}
+
+.fullscreenButton svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.settingsButton {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.fullscreenButton:hover,
+.settingsButton:hover {
+  background: rgba(214, 178, 106, 0.15);
+}
+
+.fullscreenExit {
+  background: rgba(214, 178, 106, 0.15);
+  border-color: rgba(214, 178, 106, 0.8);
+  color: #f3d98b;
+}
+
+.fullscreenExit:hover {
+  background: rgba(214, 178, 106, 0.3);
+}
