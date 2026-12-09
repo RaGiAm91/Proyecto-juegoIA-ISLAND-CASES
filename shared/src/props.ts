@@ -18,6 +18,7 @@ export type MansionPropKind =
   | "sink"
   | "hall-console"
   | "bed"
+  | "shower"
   | "wardrobe"
   | "nightstand"
   | "bathtub"
@@ -249,31 +250,13 @@ export const NORTH_HALL_PROPS: readonly MansionProp[] = [
 
 export const BEDROOM_PROPS: readonly MansionProp[] = [
   {
-    id: "bedroom-wardrobe",
-    kind: "wardrobe",
-    minX: -13.25,
-    maxX: -12.55,
-    minZ: 2.4,
-    maxZ: 3.6,
-    height: 2.2,
-  },
-  {
-    id: "bedroom-bed",
-    kind: "bed",
-    minX: -12.6,
-    maxX: -11,
-    minZ: 5.45,
-    maxZ: 6.75,
-    height: 0.72,
-  },
-  {
-    id: "bedroom-nightstand",
-    kind: "nightstand",
-    minX: -13.3,
-    maxX: -12.8,
-    minZ: 5.4,
-    maxZ: 6.1,
-    height: 0.7,
+    id: "bedroom-shower",
+    kind: "shower",
+    minX: -13.4,
+    maxX: -12.2,
+    minZ: 5.8,
+    maxZ: 6.8,
+    height: 2.1,
   },
 ];
 
@@ -350,9 +333,9 @@ export const MASTER_BEDROOM_PROPS: readonly MansionProp[] = [
   {
     id: "master-bed",
     kind: "bed",
-    minX: 17,
-    maxX: 21.2,
-    minZ: 4.2,
+    minX: 18.25,
+    maxX: 19.55,
+    minZ: 6.8,
     maxZ: 8.8,
     height: 0.85,
   },

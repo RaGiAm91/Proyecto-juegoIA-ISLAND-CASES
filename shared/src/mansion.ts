@@ -34,7 +34,7 @@ export const MANSION_ZONES: readonly MansionZone[] = [
   { id: "dining-room", name: "Comedor", minX: -22, maxX: -10, minZ: -10, maxZ: 2 },
   { id: "kitchen", name: "Cocina", minX: -22, maxX: -16, minZ: 2, maxZ: 10 },
   { id: "north-hall", name: "Pasillo norte", minX: -16, maxX: -13.5, minZ: 2, maxZ: 10 },
-  { id: "bedroom", name: "Dormitorio", minX: -13.5, maxX: -10, minZ: 2, maxZ: 7 },
+  { id: "bedroom", name: "Ducha", minX: -13.5, maxX: -10, minZ: 2, maxZ: 7 },
   { id: "bathroom", name: "Baño", minX: -13.5, maxX: -10, minZ: 7, maxZ: 10 },
   { id: "lounge", name: "Salón de estar", minX: 4, maxX: 10, minZ: -10, maxZ: 0 },
   { id: "portrait-gallery", name: "Galería", minX: 4, maxX: 10, minZ: 0, maxZ: 10 },

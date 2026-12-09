@@ -6,6 +6,7 @@ import {
   findNearbyClosedDoor,
   findNearbyClue,
   findNearbyHubInteractable,
+  findNearbyMansionDetail,
   gameSpeedFactor,
   getActiveMansionObstacles,
   HOST_POSITION,
@@ -13,6 +14,7 @@ import {
   INPUT_SEND_RATE,
   isFloorAt,
   isGameId,
+  isMansionTourPhase,
   lerpAngle,
   LOCAL_CORRECTION_RATE,
   LOCAL_CORRECTION_THRESHOLD,
@@ -31,6 +33,7 @@ import type {
   FxEvent,
   GameId,
   HubInteractable,
+  MansionDetail,
   MansionDoor,
   MatchPhase,
   MatchStateView,
@@ -85,6 +88,7 @@ export type InteractionFocus =
   | { kind: "clue"; clue: ClueDefinition }
   | { kind: "hub"; interactable: HubInteractable }
   | { kind: "door"; door: MansionDoor }
+  | { kind: "detail"; detail: MansionDetail }
   | { kind: "action"; label: string };
 
 const OCCLUSION_MIN_VISIBILITY = 0.28;
@@ -564,21 +568,6 @@ export class MatchScene {
     this.rig.releasePointer();
   }
 
-  async whenReady(timeoutMs = 25_000): Promise<void> {
-    const ready = this.scene
-      .whenReadyAsync()
-      .then(
-        () =>
-          new Promise<void>((resolve) => {
-            this.scene.onAfterRenderObservable.addOnce(() => resolve());
-          }),
-      )
-      .catch(() => undefined);
-    const timeout = new Promise<void>((resolve) => setTimeout(resolve, timeoutMs));
-
-    await Promise.race([ready, timeout]);
-  }
-
   setVolume(volume: number): void {
     this.ambientAudio.setMasterVolume(volume);
     sfx.setVolume(volume);
@@ -664,6 +653,7 @@ export class MatchScene {
     }
 
     const realDt = Math.min(this.engine.getDeltaTime() / 1000, 0.1);
+    const visualDt = realDt * this.effects.timeScale;
     const state = this.network.state;
 
     if (state && state.phase !== this.lastPhase) {
@@ -685,7 +675,7 @@ export class MatchScene {
 
     const target = this.rig.camera.target;
     this.viewedArena = this.arenas.update(
-      realDt,
+      visualDt,
       state,
       this.localSessionId ?? "",
       target.x,
@@ -721,7 +711,7 @@ export class MatchScene {
     this.roomDetails.syncDoors(openDoors);
     this.syncDoorAudio(openDoors);
     this.roomDetails.updateDoors(realDt);
-    this.syncCharacters(realDt, state, zoneId);
+    this.syncCharacters(visualDt, realDt, state, zoneId);
     this.syncMarkers(state, zoneId);
     this.host.setEnabled(
       !this.viewedArena &&
@@ -915,13 +905,19 @@ export class MatchScene {
     const door = findNearbyClosedDoor(x, z, openDoors);
     const hub = door ? null : findNearbyHubInteractable(x, z);
     const clue = door || hub ? null : findNearbyClue(x, z);
+    const detail =
+      door || hub || clue || !isMansionTourPhase(state.phase)
+        ? null
+        : findNearbyMansionDetail(x, z);
     const focus: InteractionFocus | null = door
       ? { kind: "door", door }
       : hub
         ? { kind: "hub", interactable: hub }
         : clue
           ? { kind: "clue", clue }
-          : null;
+          : detail
+            ? { kind: "detail", detail }
+            : null;
     const previous = store.focus;
     const changed =
       previous?.kind !== focus?.kind ||
@@ -929,7 +925,10 @@ export class MatchScene {
       (previous?.kind === "hub" &&
         focus?.kind === "hub" &&
         previous.interactable.id !== focus.interactable.id) ||
-      (previous?.kind === "clue" && focus?.kind === "clue" && previous.clue.id !== focus.clue.id);
+      (previous?.kind === "clue" && focus?.kind === "clue" && previous.clue.id !== focus.clue.id) ||
+      (previous?.kind === "detail" &&
+        focus?.kind === "detail" &&
+        previous.detail.id !== focus.detail.id);
 
     if (changed) {
       store.set({ focus });
@@ -946,6 +945,8 @@ export class MatchScene {
     } else if (clue) {
       this.network.sendInspect(clue.id);
       sfx.clue();
+    } else if (detail) {
+      store.set({ detail: { ...detail } });
     }
   }
 
@@ -1053,6 +1054,7 @@ export class MatchScene {
   }
 
   private syncCharacters(
+    visualDt: number,
     realDt: number,
     state: MatchStateView | null,
     zoneId: string | null,
@@ -1061,7 +1063,7 @@ export class MatchScene {
       return;
     }
 
-    const smoothing = smoothingFactor(REMOTE_INTERPOLATION_RATE, realDt);
+    const smoothing = smoothingFactor(REMOTE_INTERPOLATION_RATE, visualDt);
     const target = this.rig.camera.target;
     const crowded = CROWDED_PHASES.has(state.phase);
 
@@ -1113,7 +1115,7 @@ export class MatchScene {
         carrying: player.carrying,
         safe: player.safe,
       });
-      entry.view.setMoving(entry.speed, root.position.y > 0.05, realDt);
+      entry.view.setMoving(entry.speed, root.position.y > 0.05, visualDt);
       entry.ground +=
         (this.groundAt(root.position.x, root.position.z) - entry.ground) * Math.min(1, realDt * 18);
       entry.view.setGround(entry.ground);
