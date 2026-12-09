@@ -283,7 +283,7 @@ export class MatchRoom extends Room {
 
   override onDrop(client: Client, _code: CloseCode): void {
     this.director.setConnected(client.sessionId, false);
-    this.allowReconnection(client, 30);
+    this.allowReconnection(client, 30).catch(() => undefined);
     this.syncState();
   }
 
@@ -400,6 +400,8 @@ export class MatchRoom extends Room {
     state.gameId = director.gameId;
     state.skips = director.skips;
     state.humans = director.humans.length;
+    state.quota = director.quota;
+    state.fallen = director.fallen;
     state.winnerTeam = director.winnerTeam;
     replaceArray(state.playedGames, director.playedGames);
     replaceArray(state.voteOptions, director.voteOptions);

@@ -659,3 +659,27 @@
 .spectatorBack:hover {
   background: rgba(201, 164, 92, 0.3);
 }
+
+.howTo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  padding: 20px 24px 24px;
+  border-radius: 18px;
+  background: rgba(5, 4, 8, 0.72);
+  backdrop-filter: blur(10px);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: fade-in 0.4s both;
+}
+
+.fade {
+  position: absolute;
+  inset: 0;
+  background: #050408;
+  pointer-events: none;
+  transition: opacity 0.15s linear;
+}

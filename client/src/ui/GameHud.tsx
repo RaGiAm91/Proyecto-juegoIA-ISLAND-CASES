@@ -3,7 +3,6 @@ import {
   isGameId,
   MATCH_PHASES,
   SUIT_SYMBOLS,
-  teamColor,
   teamName,
   type CardSuit,
   type GameSyncView,
@@ -39,25 +38,19 @@ function Objective({
   );
 }
 
-function LastTile({ sync }: Props): React.JSX.Element {
-  const fallen = `Caídos ${sync.b}/${sync.c} · La sala se cierra al llegar a ${sync.c}`;
+function quotaLine(snapshot: MatchStateView): string {
+  return snapshot.quota > 0 ? `Caídos ${snapshot.fallen}/${snapshot.quota}` : "";
+}
 
-  if (sync.tag === "cap") {
-    return (
-      <Objective
-        title="¡Basta! La sala se cierra"
-        detail={`Han caído ${sync.b} jugadores. Quien sigue en pie, avanza.`}
-        tone="danger"
-      />
-    );
-  }
+function LastTile({ sync }: Props): React.JSX.Element {
+  const left = `Quedan ${Math.ceil(sync.c)} s · Caídos ${sync.b}`;
 
   return sync.tag === "final" ? (
-    <Objective title="Última plataforma" detail={fallen} tone="danger" />
+    <Objective title="Última plataforma" detail={left} tone="danger" />
   ) : (
     <Objective
       title={`El anillo exterior cae en ${Math.ceil(sync.a)} s`}
-      detail={`${fallen} · Espacio para saltar`}
+      detail={`${left} · Espacio para saltar`}
     />
   );
 }
@@ -94,14 +87,14 @@ function RedLight({ sync, me }: Props): React.JSX.Element {
       </div>
       <Objective
         title={me?.safe ? "¡A salvo!" : label}
-        detail={`${sync.n} ${sync.n === 1 ? "ha cruzado" : "han cruzado"} · Junto a tu pareja corres más`}
+        detail={`Cruzados ${sync.n}/${sync.c} · Al llegar a ${sync.c}, los demás caen`}
         tone={sync.tag === "red" ? "danger" : undefined}
       />
     </div>
   );
 }
 
-function SuitMemory({ sync }: Props): React.JSX.Element {
+function SuitMemory({ sync, snapshot }: Props): React.JSX.Element {
   const suit = sync.cue as CardSuit;
   const symbol = SUIT_SYMBOLS[suit] ?? "";
   const titles: Record<string, string> = {
@@ -123,85 +116,50 @@ function SuitMemory({ sync }: Props): React.JSX.Element {
       )}
       <Objective
         title={titles[sync.tag] ?? "Memoria de palos"}
-        detail={`Ronda ${sync.n}/${sync.c} · ${sync.tag === "show" || sync.tag === "seek" ? `${Math.ceil(sync.a)} s` : ""}`}
+        detail={[
+          `Ronda ${sync.n}/${sync.c}`,
+          sync.tag === "show" || sync.tag === "seek" ? `${Math.ceil(sync.a)} s` : "",
+          quotaLine(snapshot),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         tone={sync.tag === "drop" ? "danger" : undefined}
       />
     </div>
   );
 }
 
-function ClockSweep({ sync }: Props): React.JSX.Element {
+function ClockSweep({ sync, me, snapshot }: Props): React.JSX.Element {
+  const lives = me && me.team >= 0 ? (sync.tiles[me.team] ?? 0) : 0;
+
   return (
     <Objective
       title={sync.c > 0 ? "¡Dos agujas!" : "Salta la aguja"}
-      detail="Espacio para saltar · Si caes herido, tu pareja puede reanimarte acercándose"
+      detail={`Reanimaciones ${"♥".repeat(lives)}${"♡".repeat(Math.max(0, 3 - lives))} · ${quotaLine(snapshot)}`}
       tone={sync.c > 0 ? "danger" : undefined}
     />
   );
 }
 
-function Throne({ sync, snapshot, me }: Props): React.JSX.Element {
+function Throne({ sync, snapshot }: Props): React.JSX.Element {
   const holder = sync.n - 1;
-  const points = [...sync.tiles];
-  const ranking = [
-    ...new Set(
-      [...snapshot.players.values()]
-        .filter((player) => player.alive && player.team >= 0)
-        .map((player) => player.team),
-    ),
-  ]
-    .map((team) => ({ team, points: points[team] ?? 0 }))
-    .sort((a, b) => b.points - a.points);
-  const cut = Math.floor(ranking.length / 2);
-  const max = Math.max(1, ...ranking.map((entry) => entry.points));
-  const mine = ranking.findIndex((entry) => entry.team === me?.team);
-  const shown = ranking.slice(0, 8);
-
-  if (mine >= 8) {
-    shown[7] = ranking[mine] ?? shown[7]!;
-  }
-
-  const label =
-    sync.cue === "moving"
-      ? `¡El círculo se mueve en ${Math.ceil(sync.a)} s!`
-      : sync.tag === "held"
-        ? `Círculo: ${teamName(holder)} (+2/s)`
-        : sync.tag === "contested"
-          ? "Círculo compartido (+1/s cada pareja)"
-          : "Círculo vacío";
-  const stage = `Fase ${sync.c + 1}/3`;
-  const detail =
-    sync.c < 2
-      ? `${stage} · Se mueve en ${Math.ceil(sync.a)} s · E para empujar · La mitad inferior muere`
-      : `${stage} · Final en ${Math.ceil(sync.a)} s · La mitad inferior muere`;
+  const closing = sync.cue === "closing";
+  const title = closing
+    ? `¡El círculo se cierra en ${Math.ceil(sync.a)} s!`
+    : `Entra en el círculo · ${Math.ceil(sync.a)} s`;
+  const status =
+    sync.tag === "held"
+      ? `Círculo: ${teamName(holder)}`
+      : sync.tag === "contested"
+        ? "Círculo compartido"
+        : "Círculo vacío";
 
   return (
-    <div className={styles.throne}>
-      <Objective
-        title={label}
-        detail={detail}
-        tone={sync.cue === "moving" ? "danger" : undefined}
-      />
-      <ol className={styles.ranking} data-testid="throne-score">
-        {shown.map((entry) => {
-          const rank = ranking.indexOf(entry);
-
-          return (
-            <li
-              key={entry.team}
-              className={`${rank >= ranking.length - cut ? styles.danger : ""} ${entry.team === me?.team ? styles.mineRow : ""}`}
-              style={{ "--team": teamColor(entry.team) } as React.CSSProperties}
-            >
-              <span>
-                {rank + 1}. {teamName(entry.team)}
-              </span>
-              <i style={{ transform: `scaleX(${entry.points / max})` }} />
-              <strong>{entry.points}</strong>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
+    <Objective
+      title={title}
+      detail={`${status} · E para empujar · ${quotaLine(snapshot)}`}
+      tone={closing ? "danger" : undefined}
+    />
   );
 }
 
@@ -241,9 +199,12 @@ function BlackCardObjective({ sync, me }: Props): React.JSX.Element {
 }
 
 function BlackCard(props: Props): React.JSX.Element {
+  const quota = quotaLine(props.snapshot);
+
   return (
     <div className={styles.stack}>
       <BlackCardObjective {...props} />
+      {quota && <span className={styles.quota}>{quota}</span>}
       {props.sync.b < BLACK_CARD_HINT_SECONDS && <BlackCardRules />}
     </div>
   );

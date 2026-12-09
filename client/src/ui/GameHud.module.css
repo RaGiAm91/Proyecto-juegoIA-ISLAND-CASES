@@ -97,71 +97,14 @@
   text-shadow: 0 0 40px rgba(255, 43, 58, 0.6);
 }
 
-.throne {
-  display: grid;
-  gap: 10px;
-  justify-items: center;
-}
-
-.ranking {
-  position: absolute;
-  top: 0;
-  left: calc(50% + 50vw - 284px);
-  display: grid;
-  width: 260px;
-  gap: 4px;
-  animation: rise-in 0.4s var(--ease-out) both;
-  margin: 0;
-  padding: 10px 12px;
-  border-radius: 12px;
+.quota {
+  padding: 4px 12px;
+  border-radius: 8px;
   background: var(--panel);
-  list-style: none;
-}
-
-.ranking li {
-  position: relative;
-  display: grid;
-  grid-template-columns: 118px 1fr 28px;
-  gap: 8px;
-  align-items: center;
-  font-size: 12px;
-}
-
-.ranking li span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--team);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.ranking li i {
-  height: 6px;
-  border-radius: 3px;
-  background: var(--team);
-  transform-origin: left;
-  transition: transform 0.3s;
-}
-
-.ranking li strong {
-  text-align: right;
-}
-
-.ranking li.danger {
-  box-shadow: none;
-  opacity: 0.65;
-}
-
-.ranking li.danger strong {
   color: #ff8a97;
-}
-
-.mineRow {
-  outline: 1px solid var(--gold);
-  outline-offset: 2px;
-  border-radius: 3px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
 }
 
 .downed {

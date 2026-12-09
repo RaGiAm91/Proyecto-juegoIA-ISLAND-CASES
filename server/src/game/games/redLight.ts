@@ -1,4 +1,4 @@
-import { GAME_INFO, gameSpeedFactor, RED_LIGHT } from "@island-cases/shared";
+import { finishersNeeded, GAME_INFO, gameSpeedFactor, RED_LIGHT } from "@island-cases/shared";
 
 import { distance, steerTo } from "../bots.js";
 import type { BotIntent, Contestant, GameContext } from "../types.js";
@@ -93,7 +93,12 @@ export class RedLightGame extends BaseGame {
 
   override isFinished(ctx: GameContext): boolean {
     const alive = ctx.alive();
-    return ctx.time >= this.duration || alive.length === 0 || alive.every((player) => player.safe);
+    return (
+      ctx.time >= this.duration ||
+      alive.length === 0 ||
+      alive.every((player) => player.safe) ||
+      this.finishers >= finishersNeeded(ctx.startAlive)
+    );
   }
 
   override finish(ctx: GameContext): void {
@@ -164,5 +169,6 @@ export class RedLightGame extends BaseGame {
     ctx.sync.tag = this.light;
     ctx.sync.a = Math.max(0, this.lightTimer);
     ctx.sync.n = this.finishers;
+    ctx.sync.c = finishersNeeded(ctx.startAlive);
   }
 }

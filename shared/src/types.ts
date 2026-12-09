@@ -101,6 +101,8 @@ export interface MatchStateView {
   voteCounts: readonly number[];
   skips: number;
   humans: number;
+  quota: number;
+  fallen: number;
   winnerTeam: number;
   game: GameSyncView;
   players: ReadonlyMap<string, PlayerView>;
