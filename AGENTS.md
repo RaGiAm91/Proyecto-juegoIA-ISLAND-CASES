@@ -53,6 +53,19 @@ Consultar `.agents/skills/colyseus/SKILL.md` antes de tocar salas o estado. Regl
 - El servidor posee movimiento autoritativo, equipos, pistas, eventos, muertes, puntuación y chat.
 - El cliente posee cámara, input, UI, predicción local, audio y rendimiento.
 
+## Regla absoluta: hacer solo lo que se pide
+
+En cada prompt hay que aplicar **exclusivamente** el cambio solicitado, de forma literal y con el menor diff posible. Prohibido tocar por iniciativa propia:
+
+- Movimiento de la cámara: rotación, límites, sensibilidad, zoom, seguimiento o colisión.
+- Velocidad: de jugador, de juego, de interacción o de cualquier sistema.
+- Animaciones: clips, duraciones, curvas, mezclas, transiciones o estados.
+- Características del juego: reglas, mecánicas, equilibrio, spawns, colisiones, networking.
+- Minijuegos: lógica, tiempos, dificultad o recompensas.
+- Duración: tiempos de partida, rondas, cooldowns, temporizadores o esperas.
+
+Tampoco se hacen "arreglos de paso", refactors, limpiezas de estilo ni mejoras no pedidas, aunque parezcan obvias. Si el cambio solicitado obliga a tocar alguno de los puntos anteriores, hay que decirlo y pedir confirmación antes de hacerlo.
+
 ## Convenciones
 
 - Sin comentarios en código salvo que sean imprescindibles.

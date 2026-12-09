@@ -11,6 +11,7 @@ import { HostDialog } from "./ui/HostDialog";
 import {
   ClueToast,
   DeathScreen,
+  DetailToast,
   HubPanel,
   InteractionPrompt,
   IntroObjective,
@@ -43,6 +44,14 @@ export default function App(): React.JSX.Element {
   const settings = useGame((state) => state.settings);
   const menuOpen = useGame((state) => state.menuOpen);
   const [connecting, setConnecting] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(() => document.fullscreenElement !== null);
+
+  useEffect(() => {
+    const sync = (): void => setIsFullscreen(document.fullscreenElement !== null);
+
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
 
   useEffect(() => {
     sceneRef.current?.setCameraSensitivity(settings.sensitivity);
@@ -68,6 +77,18 @@ export default function App(): React.JSX.Element {
     useGame.getState().set({ hubPanel: null });
     sceneRef.current?.setInteractionBlocked(false);
   }, []);
+
+  const toggleFullscreen = (): void => {
+    if (document.fullscreenElement) {
+      setIsFullscreen(false);
+      void document.exitFullscreen();
+    } else {
+      setIsFullscreen(true);
+      void document.documentElement.requestFullscreen?.().catch(() => {
+        setIsFullscreen(false);
+      });
+    }
+  };
 
   const leave = useCallback((): void => {
     sceneRef.current?.dispose();
@@ -189,12 +210,43 @@ export default function App(): React.JSX.Element {
       {joined ? (
         <div className={styles.hud} data-testid="hud">
           <ScreenFlash />
+          <div className={styles.gameControls}>
+            <button
+              type="button"
+              className={
+                isFullscreen
+                  ? `${styles.fullscreenButton} ${styles.fullscreenExit}`
+                  : styles.fullscreenButton
+              }
+              onClick={toggleFullscreen}
+              aria-label={isFullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
+              title={isFullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                {isFullscreen ? (
+                  <path d="M8 8H6v6M16 16h6v-6M8 16H6v-6M16 8h6v6" />
+                ) : (
+                  <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+                )}
+              </svg>
+            </button>
+            <button
+              type="button"
+              className={styles.settingsButton}
+              onClick={() => useGame.getState().set({ menuOpen: true })}
+              aria-label="Ajustes"
+              title="Ajustes"
+            >
+              ⚙
+            </button>
+          </div>
           {!fullscreen && (
             <>
               <GameHud />
               <GoBanner />
               <IntroObjective />
               <ClueToast />
+              <DetailToast />
               <KillFeed />
               <InteractionPrompt />
               {!inLobby && <PartnerCard />}
@@ -210,7 +262,7 @@ export default function App(): React.JSX.Element {
           <ResultsScreen onLeave={leave} />
           <HubPanel onClose={closeHub} />
           <Scoreboard />
-          <TopBar onMenu={() => useGame.getState().set({ menuOpen: true })} />
+          <TopBar />
           <Menu onLeave={leave} />
         </div>
       ) : (

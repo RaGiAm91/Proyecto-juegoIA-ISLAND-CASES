@@ -1,14 +1,17 @@
 import {
+  CLUE_BY_ID,
   deathCauseLabel,
   GAME_EVENT_BY_ID,
   GAME_INFO,
   isGameId,
+  isMansionTourPhase,
   MATCH_PHASES,
   MAX_ROUNDS,
   PHASE_LABELS,
   teamColor,
   teamName,
   type FxEvent,
+  type MansionDetail,
   type MatchStateView,
   type PlayerView,
 } from "@island-cases/shared";
@@ -31,7 +34,7 @@ function aliveTeams(snapshot: MatchStateView): number {
   return teams.size;
 }
 
-export function TopBar({ onMenu }: { onMenu: () => void }): React.JSX.Element | null {
+export function TopBar(): React.JSX.Element | null {
   const snapshot = useGame((state) => state.snapshot);
   const status = useGame((state) => state.status);
   const { timer, duration } = useTimer();
@@ -100,11 +103,6 @@ export function TopBar({ onMenu }: { onMenu: () => void }): React.JSX.Element | 
 
       <div className={styles.right}>
         <span className={`${styles.status} ${styles[status] ?? ""}`} title={status} />
-        <button type="button" className={styles.menuButton} onClick={onMenu} aria-label="Menú">
-          <span />
-          <span />
-          <span />
-        </button>
       </div>
     </header>
   );
@@ -222,7 +220,9 @@ export function InteractionPrompt(): React.JSX.Element | null {
         ? `Abrir puerta: ${focus.door.label}`
         : focus.kind === "clue"
           ? `Examinar: ${focus.clue.title}`
-          : focus.label;
+          : focus.kind === "detail"
+            ? `Detalle: ${focus.detail.title}`
+            : focus.label;
   const testId =
     focus.kind === "hub"
       ? "hub-prompt"
@@ -230,7 +230,9 @@ export function InteractionPrompt(): React.JSX.Element | null {
         ? "door-prompt"
         : focus.kind === "clue"
           ? "clue-prompt"
-          : "action-prompt";
+          : focus.kind === "detail"
+            ? "detail-prompt"
+            : "action-prompt";
 
   return (
     <div className={styles.prompt} data-testid={testId}>
@@ -242,7 +244,7 @@ export function InteractionPrompt(): React.JSX.Element | null {
 
 export function ClueToast(): React.JSX.Element | null {
   const lastEventId = useGame((state) => state.snapshot?.eventLog.at(-1));
-  const [visible, setVisible] = useState<string | null>(null);
+  const [visible, setVisible] = useState<{ id: string; tour: boolean } | null>(null);
   const first = useRef(true);
 
   useEffect(() => {
@@ -255,12 +257,14 @@ export function ClueToast(): React.JSX.Element | null {
       return;
     }
 
-    setVisible(lastEventId);
+    setVisible({ id: lastEventId, tour: isMansionTourPhase(useGame.getState().snapshot?.phase) });
     const timer = setTimeout(() => setVisible(null), 6000);
     return () => clearTimeout(timer);
   }, [lastEventId]);
 
-  const event = visible ? GAME_EVENT_BY_ID.get(visible) : undefined;
+  const event = visible ? GAME_EVENT_BY_ID.get(visible.id) : undefined;
+  const clue = event ? CLUE_BY_ID.get(event.triggerClueId) : undefined;
+  const tour = visible?.tour === true && clue !== undefined;
 
   if (!event) {
     return null;
@@ -273,9 +277,36 @@ export function ClueToast(): React.JSX.Element | null {
       data-event={event.id}
       aria-live="polite"
     >
-      <p className={styles.toastEyebrow}>Pista registrada</p>
-      <strong>{event.title}</strong>
-      <span>{event.detail}</span>
+      <p className={styles.toastEyebrow}>{tour ? "Detalle de la mansión" : "Pista registrada"}</p>
+      <strong>{tour && clue ? clue.title : event.title}</strong>
+      <span>{tour && clue ? clue.detail : event.detail}</span>
+    </section>
+  );
+}
+
+export function DetailToast(): React.JSX.Element | null {
+  const detail = useGame((state) => state.detail);
+  const [visible, setVisible] = useState<MansionDetail | null>(null);
+
+  useEffect(() => {
+    if (!detail) {
+      return;
+    }
+
+    setVisible(detail);
+    const timer = setTimeout(() => setVisible(null), 6000);
+    return () => clearTimeout(timer);
+  }, [detail]);
+
+  if (!visible) {
+    return null;
+  }
+
+  return (
+    <section className={styles.toast} data-testid="detail-toast" aria-live="polite">
+      <p className={styles.toastEyebrow}>Detalle de la mansión</p>
+      <strong>{visible.title}</strong>
+      <span>{visible.detail}</span>
     </section>
   );
 }

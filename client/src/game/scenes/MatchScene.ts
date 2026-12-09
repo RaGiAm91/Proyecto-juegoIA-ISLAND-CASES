@@ -6,6 +6,7 @@ import {
   findNearbyClosedDoor,
   findNearbyClue,
   findNearbyHubInteractable,
+  findNearbyMansionDetail,
   gameSpeedFactor,
   getActiveMansionObstacles,
   HOST_POSITION,
@@ -13,6 +14,7 @@ import {
   INPUT_SEND_RATE,
   isFloorAt,
   isGameId,
+  isMansionTourPhase,
   lerpAngle,
   LOCAL_CORRECTION_RATE,
   LOCAL_CORRECTION_THRESHOLD,
@@ -31,6 +33,7 @@ import type {
   FxEvent,
   GameId,
   HubInteractable,
+  MansionDetail,
   MansionDoor,
   MatchPhase,
   MatchStateView,
@@ -85,6 +88,7 @@ export type InteractionFocus =
   | { kind: "clue"; clue: ClueDefinition }
   | { kind: "hub"; interactable: HubInteractable }
   | { kind: "door"; door: MansionDoor }
+  | { kind: "detail"; detail: MansionDetail }
   | { kind: "action"; label: string };
 
 const OCCLUSION_MIN_VISIBILITY = 0.28;
@@ -901,13 +905,19 @@ export class MatchScene {
     const door = findNearbyClosedDoor(x, z, openDoors);
     const hub = door ? null : findNearbyHubInteractable(x, z);
     const clue = door || hub ? null : findNearbyClue(x, z);
+    const detail =
+      door || hub || clue || !isMansionTourPhase(state.phase)
+        ? null
+        : findNearbyMansionDetail(x, z);
     const focus: InteractionFocus | null = door
       ? { kind: "door", door }
       : hub
         ? { kind: "hub", interactable: hub }
         : clue
           ? { kind: "clue", clue }
-          : null;
+          : detail
+            ? { kind: "detail", detail }
+            : null;
     const previous = store.focus;
     const changed =
       previous?.kind !== focus?.kind ||
@@ -915,7 +925,10 @@ export class MatchScene {
       (previous?.kind === "hub" &&
         focus?.kind === "hub" &&
         previous.interactable.id !== focus.interactable.id) ||
-      (previous?.kind === "clue" && focus?.kind === "clue" && previous.clue.id !== focus.clue.id);
+      (previous?.kind === "clue" && focus?.kind === "clue" && previous.clue.id !== focus.clue.id) ||
+      (previous?.kind === "detail" &&
+        focus?.kind === "detail" &&
+        previous.detail.id !== focus.detail.id);
 
     if (changed) {
       store.set({ focus });
@@ -932,6 +945,8 @@ export class MatchScene {
     } else if (clue) {
       this.network.sendInspect(clue.id);
       sfx.clue();
+    } else if (detail) {
+      store.set({ detail: { ...detail } });
     }
   }
 

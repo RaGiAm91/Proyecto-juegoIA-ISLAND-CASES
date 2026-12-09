@@ -84,7 +84,7 @@ async function walkUntilEliminated(page: Page): Promise<void> {
   await page.keyboard.up("w");
 }
 
-test("dos jugadores forman pareja, votan, juegan una sala, mueren, espectan y ven el resultado", async ({
+test("dos jugadores forman pareja, votan un minijuego de supervivencia, caen, espectan y ven el resultado", async ({
   browser,
 }) => {
   test.setTimeout(420_000);

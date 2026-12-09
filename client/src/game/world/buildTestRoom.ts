@@ -508,11 +508,11 @@ function createRoomDetailController(scene: Scene): RoomDetailController {
 
 export function buildTestRoom(scene: Scene): RoomDetailController {
   const roomDetails = createRoomDetailController(scene);
-  scene.clearColor = new Color4(0.012, 0.014, 0.018, 1);
+  scene.clearColor = new Color4(0.039, 0.071, 0.141, 1);
   scene.ambientColor = new Color3(0.03, 0.03, 0.04);
   scene.fogMode = Scene.FOGMODE_EXP2;
   scene.fogDensity = 0.035;
-  scene.fogColor = Color3.FromHexString("#0B0B0D");
+  scene.fogColor = Color3.FromHexString("#0C1830");
   scene.imageProcessingConfiguration.toneMappingEnabled = true;
   scene.imageProcessingConfiguration.toneMappingType =
     ImageProcessingConfiguration.TONEMAPPING_ACES;
@@ -530,6 +530,11 @@ export function buildTestRoom(scene: Scene): RoomDetailController {
   const linenMaterial = makePbr(scene, "linen-material", "#D8CBB3", 0.95);
   const porcelainMaterial = makePbr(scene, "porcelain-material", "#E4D6B8", 0.42);
   const metalMaterial = makePbr(scene, "metal-material", "#6E7276", 0.45);
+  const glassMaterial = new StandardMaterial("glass-material", scene);
+  glassMaterial.diffuseColor = Color3.FromHexString("#BFD6E0");
+  glassMaterial.specularColor = Color3.FromHexString("#FFFFFF");
+  glassMaterial.alpha = 0.24;
+  glassMaterial.backFaceCulling = false;
   const candleMaterial = makeEmissive(scene, "candle-material", "#FFB35C");
   const sandMaterial = makeFlat(scene, "island-sand-material", "#6B5B3E");
   const grassMaterial = makeFlat(scene, "island-grass-material", "#27382B");
@@ -1826,6 +1831,131 @@ export function buildTestRoom(scene: Scene): RoomDetailController {
       continue;
     }
 
+    if (prop.kind === "shower") {
+      const trayHeight = 0.14;
+      const screenHeight = prop.height - trayHeight;
+
+      createPropBox(
+        scene,
+        `prop-${prop.id}-tray`,
+        porcelainMaterial,
+        x,
+        trayHeight / 2,
+        z,
+        width,
+        trayHeight,
+        depth,
+      );
+      createPropBox(
+        scene,
+        `prop-${prop.id}-screen-south`,
+        glassMaterial,
+        x,
+        trayHeight + screenHeight / 2,
+        prop.minZ + 0.04,
+        width,
+        screenHeight,
+        0.04,
+      );
+      createPropBox(
+        scene,
+        `prop-${prop.id}-screen-east`,
+        glassMaterial,
+        prop.maxX - 0.04,
+        trayHeight + screenHeight / 2,
+        z,
+        0.04,
+        screenHeight,
+        depth,
+      );
+
+      const pipe = MeshBuilder.CreateCylinder(
+        `prop-${prop.id}-pipe`,
+        { height: 1.2, diameter: 0.05, tessellation: 8 },
+        scene,
+      );
+      pipe.position.set(prop.minX + 0.1, 1.4, z);
+      pipe.material = metalMaterial;
+
+      const head = MeshBuilder.CreateCylinder(
+        `prop-${prop.id}-head`,
+        { height: 0.06, diameter: 0.28, tessellation: 12 },
+        scene,
+      );
+      head.position.set(prop.minX + 0.28, 1.96, z);
+      head.material = metalMaterial;
+
+      const drain = MeshBuilder.CreateCylinder(
+        `prop-${prop.id}-drain`,
+        { height: 0.02, diameter: 0.14, tessellation: 12 },
+        scene,
+      );
+      drain.position.set(x, trayHeight + 0.01, z);
+      drain.material = metalMaterial;
+
+      createPropBox(
+        scene,
+        `prop-${prop.id}-mat`,
+        linenMaterial,
+        prop.maxX + 0.55,
+        0.03,
+        z,
+        0.85,
+        0.04,
+        1.3,
+      );
+
+      const rail = MeshBuilder.CreateCylinder(
+        `prop-${prop.id}-rail`,
+        { height: 1.1, diameter: 0.04, tessellation: 8 },
+        scene,
+      );
+      rail.rotation.z = Math.PI / 2;
+      rail.position.set(-11.5, 1.55, 2.22);
+      rail.material = metalMaterial;
+
+      for (const offset of [-0.28, 0.28]) {
+        createPropBox(
+          scene,
+          `prop-${prop.id}-towel-${offset}`,
+          linenMaterial,
+          -11.5 + offset,
+          1.16,
+          2.24,
+          0.44,
+          0.62,
+          0.05,
+        );
+      }
+
+      createPropBox(
+        scene,
+        `prop-${prop.id}-shelf`,
+        trimMaterial,
+        -10.28,
+        1.15,
+        2.75,
+        0.22,
+        0.05,
+        0.7,
+      );
+
+      for (const [offset, bottleMaterial] of [
+        [-0.18, stoneMaterial],
+        [0.16, feltMaterial],
+      ] as const) {
+        const bottle = MeshBuilder.CreateCylinder(
+          `prop-${prop.id}-bottle-${offset}`,
+          { height: 0.22, diameter: 0.09, tessellation: 10 },
+          scene,
+        );
+        bottle.position.set(-10.28, 1.29, 2.75 + offset);
+        bottle.material = bottleMaterial;
+      }
+
+      continue;
+    }
+
     if (prop.kind === "bathtub") {
       createPropBox(
         scene,
@@ -2172,10 +2302,10 @@ export function buildTestRoom(scene: Scene): RoomDetailController {
     [-3.9, -28],
     [-8.1, -16],
     [-3.9, -16],
-    [-14, -19],
-    [8, -19],
+    [-14, -20.5],
+    [8, -20.5],
     [0, 16],
-    [24, -19],
+    [24, -20.5],
   ] as const) {
     addIslandLantern(x, z);
   }
@@ -2234,7 +2364,6 @@ export function buildTestRoom(scene: Scene): RoomDetailController {
   }
 
   addIslandLantern(-6, -40.4, 0.26);
-  addIslandLantern(-6, -46.6, 0.26);
 
   roomDetails.trackMeshes("island", islandAmbientMeshes);
 
