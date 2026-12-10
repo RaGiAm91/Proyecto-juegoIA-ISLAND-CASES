@@ -94,6 +94,7 @@ export type InteractionFocus =
 const OCCLUSION_MIN_VISIBILITY = 0.28;
 const OCCLUSION_FADE_SECONDS = 0.18;
 const OCCLUSION_CLEARANCE = 0.25;
+const ZERO_AXES: { moveX: number; moveZ: number } = { moveX: 0, moveZ: 0 };
 const MOVING_PHASES: ReadonlySet<MatchPhase> = new Set([
   MATCH_PHASES.LOBBY,
   MATCH_PHASES.INTRO,
@@ -190,10 +191,12 @@ export class MatchScene {
   private inputTimer: ReturnType<typeof setInterval> | null = null;
   private disposed = false;
   private doorsInitialized = false;
-  private currentAxes = { moveX: 0, moveZ: 0 };
+  private currentAxes = ZERO_AXES;
   private spectateIndex = 0;
   private lastPhase = "";
   private cinematicTime = 0;
+  private readonly occlusionRay = new Ray(Vector3.Zero(), Vector3.Zero());
+  private readonly occlusionTmpVec = new Vector3();
 
   private readonly resizeHandler = (): void => this.engine.resize();
   private readonly audioStartHandler = (): void => {
@@ -426,7 +429,7 @@ export class MatchScene {
 
     const yaw = this.localView?.root.rotation.y ?? 0;
     const allowed = this.canMove(this.network.state, me);
-    const axes = allowed ? this.currentAxes : { moveX: 0, moveZ: 0 };
+    const axes = allowed ? this.currentAxes : ZERO_AXES;
     this.network.sendInput({ ...axes, yaw, jump: allowed && this.input.jumpHeld });
   }
 
@@ -765,7 +768,7 @@ export class MatchScene {
     }
 
     if (!me.alive) {
-      this.currentAxes = { moveX: 0, moveZ: 0 };
+      this.currentAxes = ZERO_AXES;
       return;
     }
 
@@ -797,7 +800,7 @@ export class MatchScene {
     }
 
     if (state.phase === MATCH_PHASES.BRIEFING) {
-      this.currentAxes = { moveX: 0, moveZ: 0 };
+      this.currentAxes = ZERO_AXES;
       local.root.position.y = this.vertical.y;
       this.briefingCamera(dt);
       return;
@@ -806,7 +809,7 @@ export class MatchScene {
     const allowed = this.canMove(state, me);
     const axes = allowed
       ? this.rig.worldAxes(this.input.getAxes().moveX, this.input.getAxes().moveZ)
-      : { moveX: 0, moveZ: 0 };
+      : ZERO_AXES;
     this.currentAxes = axes;
     const arena = isGameId(me.arena) ? ARENAS[me.arena] : null;
     const partner = this.partnerOf(state, me);
@@ -1102,12 +1105,26 @@ export class MatchScene {
 
       entry.view.setNumber(player.slot > 0 ? player.slot : null);
 
-      const moved =
-        Math.hypot(root.position.x - entry.lastX, root.position.z - entry.lastZ) /
-        Math.max(realDt, 0.001);
-      entry.speed += (moved - entry.speed) * Math.min(1, realDt * 10);
-      entry.lastX = root.position.x;
-      entry.lastZ = root.position.z;
+      const visible =
+        player.alive && (entry.isLocal || this.sameSpace(root.position.x, root.position.z, zoneId));
+      entry.view.setVisible(visible);
+
+      const moving = visible || entry.isLocal;
+      if (moving) {
+        const moved =
+          Math.hypot(root.position.x - entry.lastX, root.position.z - entry.lastZ) /
+          Math.max(realDt, 0.001);
+        entry.speed += (moved - entry.speed) * Math.min(1, realDt * 10);
+        entry.lastX = root.position.x;
+        entry.lastZ = root.position.z;
+        entry.view.setMoving(entry.speed, root.position.y > 0.05, visualDt);
+        entry.ground +=
+          (this.groundAt(root.position.x, root.position.z) - entry.ground) * Math.min(1, realDt * 18);
+        entry.view.setGround(entry.ground);
+      } else {
+        entry.lastX = root.position.x;
+        entry.lastZ = root.position.z;
+      }
 
       entry.view.setState({
         alive: player.alive,
@@ -1115,13 +1132,6 @@ export class MatchScene {
         carrying: player.carrying,
         safe: player.safe,
       });
-      entry.view.setMoving(entry.speed, root.position.y > 0.05, visualDt);
-      entry.ground +=
-        (this.groundAt(root.position.x, root.position.z) - entry.ground) * Math.min(1, realDt * 18);
-      entry.view.setGround(entry.ground);
-      const visible =
-        player.alive && (entry.isLocal || this.sameSpace(root.position.x, root.position.z, zoneId));
-      entry.view.setVisible(visible);
 
       if (visible && !entry.isLocal) {
         const distance = Math.hypot(root.position.x - target.x, root.position.z - target.z);
@@ -1160,12 +1170,14 @@ export class MatchScene {
     const camera = this.rig.camera;
     const from = camera.position;
     const to = camera.target;
-    const ray = Ray.CreateNewFromTo(from, to);
     const targetDistance = Vector3.Distance(from, to);
+    this.occlusionRay.origin.copyFrom(from);
+    this.occlusionTmpVec.copyFrom(to).subtractInPlace(from);
+    this.occlusionRay.direction.copyFrom(this.occlusionTmpVec).normalize();
     const step = dt / OCCLUSION_FADE_SECONDS;
-    const dirX = to.x - from.x;
-    const dirY = to.y - from.y;
-    const dirZ = to.z - from.z;
+    const dirX = this.occlusionRay.direction.x;
+    const dirY = this.occlusionRay.direction.y;
+    const dirZ = this.occlusionRay.direction.z;
     const lengthSq = dirX * dirX + dirY * dirY + dirZ * dirZ || 1;
 
     for (const mesh of this.occluders) {
@@ -1189,7 +1201,7 @@ export class MatchScene {
         }
       }
 
-      const hit = ray.intersectsMesh(mesh, false);
+      const hit = this.occlusionRay.intersectsMesh(mesh, false);
       const blocking = hit.hit && hit.distance < targetDistance - OCCLUSION_CLEARANCE;
       const destination = blocking ? OCCLUSION_MIN_VISIBILITY : 1;
       const current = mesh.visibility;

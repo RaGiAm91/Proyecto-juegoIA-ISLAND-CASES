@@ -156,6 +156,8 @@ export default function App(): React.JSX.Element {
       store.set({ network, results: null, feed: [] });
 
       try {
+        let lastSnapshotPublish = 0;
+        let lastSnapshotPhase: string | null = null;
         await network.connect(name, {
           onStatus: (status, message) =>
             useGame.getState().set({ status, statusMessage: message ?? "" }),
@@ -163,6 +165,17 @@ export default function App(): React.JSX.Element {
             scene.addPlayer(sessionId, player, sessionId === network.sessionId),
           onPlayerRemove: (sessionId) => scene.removePlayer(sessionId),
           onMatchState: (snapshot) => {
+            const now = performance.now();
+            const phaseChanged = lastSnapshotPhase !== snapshot.phase;
+            const throttleMs = 100;
+
+            if (!phaseChanged && now - lastSnapshotPublish < throttleMs) {
+              return;
+            }
+
+            lastSnapshotPublish = now;
+            lastSnapshotPhase = snapshot.phase;
+
             const current = useGame.getState();
             const patch: Parameters<typeof current.set>[0] = { snapshot };
 

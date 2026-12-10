@@ -40,6 +40,8 @@ export class CameraRig {
   private limitRadius = OUTDOOR_RADIUS;
   private bounds: CameraBounds | null = null;
   private radiusOverride: number | null = null;
+  private readonly followDestination = new Vector3();
+  private readonly followLerpResult = new Vector3();
 
   private readonly pointerMoveHandler = (event: PointerEvent): void => {
     if (!this.pointerLocked && event.buttons === 0) {
@@ -166,7 +168,8 @@ export class CameraRig {
   }
 
   follow(x: number, y: number, z: number, dt: number, snap = false): void {
-    const destination = new Vector3(x, y + TARGET_HEIGHT, z);
+    const destination = this.followDestination;
+    destination.set(x, y + TARGET_HEIGHT, z);
 
     if (snap || Vector3.DistanceSquared(this.camera.target, destination) > 400) {
       this.camera.target.copyFrom(destination);
@@ -174,7 +177,8 @@ export class CameraRig {
     }
 
     const amount = smoothingFactor(FOLLOW_RATE, dt);
-    this.camera.target.copyFrom(Vector3.Lerp(this.camera.target, destination, amount));
+    Vector3.LerpToRef(this.camera.target, destination, amount, this.followLerpResult);
+    this.camera.target.copyFrom(this.followLerpResult);
   }
 
   fly(moveX: number, moveZ: number, vertical: number, dt: number): void {

@@ -34,6 +34,14 @@ import {
   type ArenaInstance,
 } from "./common";
 
+const RED_LIGHT_COLOR = Color3.FromHexString("#FF2B3A");
+const WARN_COLOR = Color3.FromHexString("#FFB347");
+const GREEN_COLOR = Color3.FromHexString("#4BE08A");
+const GOLD_BASE = Color3.FromHexString(PALETTE.gold);
+const GOLD_SCALED = GOLD_BASE.scale(0.55);
+const RED_CARD_COLOR = Color3.FromHexString("#E0663F");
+const tempColor = new Color3();
+
 function hostPortraitTexture(scene: Scene, watching: boolean): DynamicTexture {
   const texture = new DynamicTexture(
     `host-portrait-${watching}`,
@@ -208,11 +216,13 @@ export function buildRedLightArena(scene: Scene): ArenaInstance {
       const target = light === "red" ? 0 : light === "warn" ? Math.PI * 0.5 : Math.PI;
       turn = lerp(turn, target, Math.min(1, frame.dt * (light === "green" ? 3 : 9)));
       portrait.rotation.y = turn;
-      const color = light === "red" ? "#FF2B3A" : light === "warn" ? "#FFB347" : "#4BE08A";
-      mood.diffuse = Color3.Lerp(
+      const targetColor =
+        light === "red" ? RED_LIGHT_COLOR : light === "warn" ? WARN_COLOR : GREEN_COLOR;
+      Color3.LerpToRef(
         mood.diffuse,
-        Color3.FromHexString(color),
+        targetColor,
         Math.min(1, frame.dt * 8),
+        mood.diffuse,
       );
     },
     dispose(): void {
@@ -501,8 +511,9 @@ export function buildThroneArena(scene: Scene): ArenaInstance {
         ghostMaterial.alpha = 0.4 + Math.abs(Math.sin(frame.time * 6)) * 0.6;
       }
 
-      daisMaterial.emissiveColor = Color3.FromHexString(color).scale(pulse);
-      beam.diffuse = Color3.FromHexString(color);
+      const colorRgb = Color3.FromHexString(color);
+      colorRgb.scaleToRef(pulse, daisMaterial.emissiveColor);
+      beam.diffuse = colorRgb;
       crown.rotation.y += frame.dt * 0.6;
       crown.position.y = 6 + Math.sin(frame.time * 1.5) * 0.3;
     },
@@ -599,13 +610,9 @@ export function buildBallroomArena(scene: Scene): ArenaInstance {
       const wave = frame.state.gameId === "black-card" && frame.state.game.tag === "wave";
       const fuse = frame.state.game.a;
       const urgency = wave ? Math.max(0, 1 - fuse / 10) : 0;
-      inlay.emissiveColor = Color3.Lerp(
-        Color3.FromHexString(PALETTE.gold).scale(0.55),
-        Color3.FromHexString("#E0663F").scale(
-          0.6 + Math.abs(Math.sin(frame.time * (4 + urgency * 10))) * 0.8,
-        ),
-        urgency,
-      );
+      const redScale = 0.6 + Math.abs(Math.sin(frame.time * (4 + urgency * 10))) * 0.8;
+      RED_CARD_COLOR.scaleToRef(redScale, tempColor);
+      Color3.LerpToRef(GOLD_SCALED, tempColor, urgency, inlay.emissiveColor);
       star.rotation.y += frame.dt * (0.1 + urgency);
     },
     dispose(): void {
