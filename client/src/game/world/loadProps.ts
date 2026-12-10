@@ -1,4 +1,5 @@
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import type { Scene } from "@babylonjs/core/scene";
 
@@ -42,21 +43,50 @@ async function loadProp(scene: Scene, spec: PropSpec): Promise<boolean> {
     node.parent = holder;
   }
 
-  const { min, max } = holder.getHierarchyBoundingVectors(true);
-  holder.position.y = spec.anchor === "ceiling" ? y - max.y : y - min.y;
-  holder.computeWorldMatrix(true);
+  const opaque: Mesh[] = [];
+  const transparent: Mesh[] = [];
 
   for (const mesh of container.meshes) {
     mesh.isPickable = false;
     mesh.computeWorldMatrix(true);
-    mesh.freezeWorldMatrix();
     mesh.doNotSyncBoundingInfo = true;
+
+    const material = mesh.material;
+    const isTransparent =
+      material && typeof material.needAlphaBlending === "function" && material.needAlphaBlending();
+
+    if (isTransparent) {
+      transparent.push(mesh as Mesh);
+    } else {
+      opaque.push(mesh as Mesh);
+    }
+  }
+
+  if (opaque.length > 0) {
+    const merged = Mesh.MergeMeshes(opaque, true, true);
+
+    if (merged) {
+      merged.name = `prop-${spec.id}-merged`;
+      merged.parent = holder;
+      merged.isPickable = false;
+      merged.computeWorldMatrix(true);
+      merged.freezeWorldMatrix();
+      merged.doNotSyncBoundingInfo = true;
+    }
+  }
+
+  for (const mesh of transparent) {
+    mesh.freezeWorldMatrix();
+    mesh.material?.freeze();
   }
 
   for (const material of container.materials) {
     material.freeze();
   }
 
+  const { min, max } = holder.getHierarchyBoundingVectors(true);
+  holder.position.y = spec.anchor === "ceiling" ? y - max.y : y - min.y;
+  holder.computeWorldMatrix(true);
   holder.freezeWorldMatrix();
   return true;
 }

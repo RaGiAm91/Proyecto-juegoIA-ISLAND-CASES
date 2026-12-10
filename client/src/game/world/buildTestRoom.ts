@@ -2848,6 +2848,43 @@ export function buildTestRoom(scene: Scene): RoomDetailController {
     }
   }
 
+  // Fusionar mallas interiores opacas por zona y material para reducir draw calls
+  const byZoneAndMaterial = new Map<string, Map<Material | null, AbstractMesh[]>>();
+
+  for (const mesh of scene.meshes) {
+    const metadata = mesh.metadata as Record<string, unknown> | null;
+    const zoneId = metadata?.roomDetailZone as string | undefined;
+    if (!zoneId) continue;
+    if (metadata?.occluder === true) continue;
+    const material = mesh.material;
+    if (
+      material &&
+      typeof material.needAlphaBlending === "function" &&
+      material.needAlphaBlending()
+    )
+      continue;
+    const byMat = byZoneAndMaterial.get(zoneId) ?? new Map<Material | null, AbstractMesh[]>();
+    const group = byMat.get(material) ?? [];
+    group.push(mesh);
+    byMat.set(material, group);
+    byZoneAndMaterial.set(zoneId, byMat);
+  }
+
+  for (const [zoneId, byMat] of byZoneAndMaterial) {
+    for (const [material, group] of byMat) {
+      if (group.length <= 1) continue;
+      const m = Mesh.MergeMeshes(group as Mesh[], true, true);
+
+      if (m) {
+        m.name = `interior-merged-${zoneId}-${material?.name ?? "unknown"}`;
+        m.metadata = { roomDetailZone: zoneId };
+        m.computeWorldMatrix(true);
+        m.freezeWorldMatrix();
+        m.doNotSyncBoundingInfo = true;
+      }
+    }
+  }
+
   roomDetails.update(null);
 
   return roomDetails;
