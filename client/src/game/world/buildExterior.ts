@@ -452,7 +452,11 @@ export function buildExterior(scene: Scene): Exterior {
       continue;
     }
     const material = mesh.material;
-    if (material && typeof material.needAlphaBlending === "function" && material.needAlphaBlending()) {
+    if (
+      material &&
+      typeof material.needAlphaBlending === "function" &&
+      material.needAlphaBlending()
+    ) {
       transparent.push(mesh);
       continue;
     }

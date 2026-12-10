@@ -218,12 +218,7 @@ export function buildRedLightArena(scene: Scene): ArenaInstance {
       portrait.rotation.y = turn;
       const targetColor =
         light === "red" ? RED_LIGHT_COLOR : light === "warn" ? WARN_COLOR : GREEN_COLOR;
-      Color3.LerpToRef(
-        mood.diffuse,
-        targetColor,
-        Math.min(1, frame.dt * 8),
-        mood.diffuse,
-      );
+      Color3.LerpToRef(mood.diffuse, targetColor, Math.min(1, frame.dt * 8), mood.diffuse);
     },
     dispose(): void {
       root.dispose(false, true);

@@ -2857,7 +2857,12 @@ export function buildTestRoom(scene: Scene): RoomDetailController {
     if (!zoneId) continue;
     if (metadata?.occluder === true) continue;
     const material = mesh.material;
-    if (material && typeof material.needAlphaBlending === "function" && material.needAlphaBlending()) continue;
+    if (
+      material &&
+      typeof material.needAlphaBlending === "function" &&
+      material.needAlphaBlending()
+    )
+      continue;
     const byMat = byZoneAndMaterial.get(zoneId) ?? new Map<Material | null, AbstractMesh[]>();
     const group = byMat.get(material) ?? [];
     group.push(mesh);

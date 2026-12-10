@@ -1119,7 +1119,8 @@ export class MatchScene {
         entry.lastZ = root.position.z;
         entry.view.setMoving(entry.speed, root.position.y > 0.05, visualDt);
         entry.ground +=
-          (this.groundAt(root.position.x, root.position.z) - entry.ground) * Math.min(1, realDt * 18);
+          (this.groundAt(root.position.x, root.position.z) - entry.ground) *
+          Math.min(1, realDt * 18);
         entry.view.setGround(entry.ground);
       } else {
         entry.lastX = root.position.x;
