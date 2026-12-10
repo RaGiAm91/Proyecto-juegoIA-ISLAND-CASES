@@ -7,7 +7,8 @@ import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTextur
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
-import type { Mesh } from "@babylonjs/core/Meshes/mesh";
+import type { Material } from "@babylonjs/core/Materials/material";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
 import type { Scene } from "@babylonjs/core/scene";
@@ -439,6 +440,53 @@ export function buildExterior(scene: Scene): Exterior {
   wash.diffuse = Color3.FromHexString("#FFD7A0");
   wash.intensity = 40;
   wash.range = 26;
+
+  // Fusionar mallas opacas no-ocluidoras por material para reducir draw calls
+  const occluders: AbstractMesh[] = [];
+  const transparent: AbstractMesh[] = [];
+  const byMaterial = new Map<Material | null, AbstractMesh[]>();
+
+  for (const mesh of meshes) {
+    if (mesh.metadata?.occluder) {
+      occluders.push(mesh);
+      continue;
+    }
+    const material = mesh.material;
+    if (
+      material &&
+      typeof material.needAlphaBlending === "function" &&
+      material.needAlphaBlending()
+    ) {
+      transparent.push(mesh);
+      continue;
+    }
+    const group = byMaterial.get(material) ?? [];
+    group.push(mesh);
+    byMaterial.set(material, group);
+  }
+
+  const merged: AbstractMesh[] = [...occluders, ...transparent];
+  for (const [material, group] of byMaterial) {
+    if (group.length <= 1) {
+      merged.push(...group);
+      continue;
+    }
+    const m = Mesh.MergeMeshes(group as Mesh[], true, true);
+
+    if (m) {
+      m.name = `facade-merged-${material?.name ?? "unknown"}`;
+      m.metadata = { roomDetailZone: "island" };
+      m.computeWorldMatrix(true);
+      m.freezeWorldMatrix();
+      m.doNotSyncBoundingInfo = true;
+      merged.push(m);
+    } else {
+      merged.push(...group);
+    }
+  }
+
+  meshes.length = 0;
+  meshes.push(...merged);
 
   let time = 0;
   let active = true;

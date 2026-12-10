@@ -278,6 +278,11 @@ export function Minimap(): React.JSX.Element {
 
       last = now;
       const store = useGame.getState();
+
+      if (document.hidden || store.menuOpen) {
+        return;
+      }
+
       const state = store.network?.state;
 
       if (state) {

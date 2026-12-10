@@ -38,6 +38,9 @@ export class Effects {
   private readonly warmRing: Mesh;
   private aberration = 0;
   private slowTime = 0;
+  private prevAberrationAmount = -1;
+  private prevContrast = -1;
+  private prevExposure = -1;
 
   get timeScale(): number {
     return this.slowTime > 0 ? 0.35 : 1;
@@ -138,9 +141,21 @@ export class Effects {
     this.aberration = Math.max(0, this.aberration - dt * 1.4);
 
     if (this.pipeline) {
-      this.pipeline.chromaticAberration.aberrationAmount = this.aberration * 70;
-      this.pipeline.imageProcessing.contrast = 1.25 + this.aberration * 0.4;
-      this.pipeline.imageProcessing.exposure = 1.15 - this.aberration * 0.2;
+      const aberrationAmount = this.aberration * 70;
+      if (aberrationAmount !== this.prevAberrationAmount) {
+        this.pipeline.chromaticAberration.aberrationAmount = aberrationAmount;
+        this.prevAberrationAmount = aberrationAmount;
+      }
+      const contrast = 1.25 + this.aberration * 0.4;
+      if (contrast !== this.prevContrast) {
+        this.pipeline.imageProcessing.contrast = contrast;
+        this.prevContrast = contrast;
+      }
+      const exposure = 1.15 - this.aberration * 0.2;
+      if (exposure !== this.prevExposure) {
+        this.pipeline.imageProcessing.exposure = exposure;
+        this.prevExposure = exposure;
+      }
     }
 
     for (let index = this.rings.length - 1; index >= 0; index -= 1) {

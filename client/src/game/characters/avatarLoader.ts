@@ -133,6 +133,11 @@ export async function loadAvatarFactory(scene: Scene): Promise<AvatarFactory | n
       }
 
       const weights: Record<Clip, number> = { idle: 1, walk: 0, run: 0, death: 0 };
+      const clipNames: Clip[] = ["idle", "walk", "run", "death"];
+      const targetsDown: Record<Clip, number> = { idle: 0, walk: 0, run: 0, death: 1 };
+      const targetsIdle: Record<Clip, number> = { idle: 1, walk: 0, run: 0, death: 0 };
+      const targetsWalk: Record<Clip, number> = { idle: 0, walk: 1, run: 0, death: 0 };
+      const targetsRun: Record<Clip, number> = { idle: 0, walk: 0, run: 1, death: 0 };
 
       for (const clip of ["idle", "walk", "run"] as const) {
         const group = clips.get(clip);
@@ -159,16 +164,16 @@ export async function loadAvatarFactory(scene: Scene): Promise<AvatarFactory | n
             }
           }
 
-          const targets: Record<Clip, number> = down
-            ? { idle: 0, walk: 0, run: 0, death: 1 }
+          const targets = down
+            ? targetsDown
             : speed < 0.25 && !airborne
-              ? { idle: 1, walk: 0, run: 0, death: 0 }
+              ? targetsIdle
               : speed < WALK_SPEED && !airborne
-                ? { idle: 0, walk: 1, run: 0, death: 0 }
-                : { idle: 0, walk: 0, run: 1, death: 0 };
+                ? targetsWalk
+                : targetsRun;
           const blend = down ? 1 : Math.min(1, dt * 10);
 
-          for (const clip of Object.keys(weights) as Clip[]) {
+          for (const clip of clipNames) {
             weights[clip] += (targets[clip] - weights[clip]) * blend;
             clips.get(clip)?.setWeightForAllAnimatables(weights[clip]);
           }

@@ -29,6 +29,8 @@ import {
   type ArenaInstance,
 } from "./common";
 
+const WARNING_COLOR = Color3.FromHexString("#E0283C");
+
 interface TileMesh {
   mesh: Mesh;
   baseX: number;
@@ -149,7 +151,7 @@ export function buildLastTileArena(scene: Scene): ArenaInstance {
       }
 
       const pulse = 0.55 + Math.abs(Math.sin(frame.time * 9)) * 0.9;
-      warning.emissiveColor = Color3.FromHexString("#E0283C").scale(pulse);
+      WARNING_COLOR.scaleToRef(pulse, warning.emissiveColor);
 
       tiles.forEach((tile, index) => {
         const state = states[index] ?? TILE_STATE.SOLID;

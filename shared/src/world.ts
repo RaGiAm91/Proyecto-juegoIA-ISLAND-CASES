@@ -133,10 +133,18 @@ export const MANSION_OBSTACLES: readonly Obstacle[] = [
   })),
 ];
 
-export function getActiveMansionObstacles(openDoorIds: readonly string[]): readonly Obstacle[] {
-  const openDoors = new Set(openDoorIds);
+const OBSTACLE_CACHE = new Map<string, readonly Obstacle[]>();
 
-  return [
+export function getActiveMansionObstacles(openDoorIds: readonly string[]): readonly Obstacle[] {
+  const key = openDoorIds.join(",");
+  const cached = OBSTACLE_CACHE.get(key);
+
+  if (cached) {
+    return cached;
+  }
+
+  const openDoors = new Set(openDoorIds);
+  const result: Obstacle[] = [
     ...MANSION_OBSTACLES,
     ...CLOSED_DOOR_OBSTACLES.filter((obstacle) => !openDoors.has(obstacle.doorId)).map(
       (obstacle) => ({
@@ -148,6 +156,9 @@ export function getActiveMansionObstacles(openDoorIds: readonly string[]): reado
       }),
     ),
   ];
+
+  OBSTACLE_CACHE.set(key, result);
+  return result;
 }
 
 export function resolveCollisions(position: MutablePosition, obstacles: readonly Obstacle[]): void {
