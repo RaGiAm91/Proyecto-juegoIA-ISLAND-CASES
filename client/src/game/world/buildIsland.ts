@@ -35,7 +35,7 @@ export function buildIsland(scene: Scene): void {
   steps.isPickable = false;
 
   const dock = MeshBuilder.CreateBox("island-dock", { width: 3, height: 0.2, depth: 14 }, scene);
-  dock.position.set(-6, 0.02, -ISLAND_RADIUS - 5);
+  dock.position.set(-7, 0.02, -ISLAND_RADIUS - 5);
   dock.material = makeMaterial(scene, "dock-material", "#4B3828", 0.9);
   dock.isPickable = false;
 }
