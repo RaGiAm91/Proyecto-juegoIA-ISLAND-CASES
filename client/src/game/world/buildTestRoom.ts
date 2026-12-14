@@ -156,7 +156,7 @@ function createPropBox(
 
 export interface RoomDetailController {
   classifyStaticDetails(): void;
-  update(activeZoneId: string | null): void;
+  update(activeZoneId: string | null, islandActive?: boolean): void;
   trackMeshes(zoneId: string, meshes: readonly AbstractMesh[]): void;
   syncDoors(openDoorIds: readonly string[]): void;
   updateDoors(dt: number): void;
@@ -301,6 +301,7 @@ function zoneIdAt(position: { x: number; z: number }): string | null {
 function createRoomDetailController(scene: Scene): RoomDetailController {
   const details = new Map<string, ZoneDetails>();
   let activeZoneId: string | null | undefined;
+  let islandActive = true;
 
   function detailsFor(zoneId: string): ZoneDetails {
     let entry = details.get(zoneId);
@@ -314,7 +315,7 @@ function createRoomDetailController(scene: Scene): RoomDetailController {
   }
 
   function setZoneState(zoneId: string, entry: ZoneDetails): void {
-    const enabled = zoneId === activeZoneId;
+    const enabled = zoneId === activeZoneId || (islandActive && zoneId === "island");
 
     for (const mesh of entry.meshes) {
       mesh.setEnabled(enabled);
@@ -406,12 +407,13 @@ function createRoomDetailController(scene: Scene): RoomDetailController {
   }
 
   return {
-    update(nextZoneId: string | null): void {
-      if (nextZoneId === activeZoneId) {
+    update(nextZoneId: string | null, nextIslandActive = true): void {
+      if (nextZoneId === activeZoneId && nextIslandActive === islandActive) {
         return;
       }
 
       activeZoneId = nextZoneId;
+      islandActive = nextIslandActive;
 
       for (const [zoneId, entry] of details) {
         setZoneState(zoneId, entry);
@@ -580,7 +582,7 @@ export function buildTestRoom(scene: Scene): RoomDetailController {
   const islandPaths: Mesh[] = [];
 
   for (const [id, x, z, width, depth] of [
-    ["island-path-south", -6, -22.5, 3.2, 27],
+    ["island-path-south", -7, -22.5, 3.2, 27],
     ["island-path-east", 10, -19, 33, 3.2],
     ["island-path-warehouse", 31, -19, 9, 3.2],
     ["island-path-west", -31.5, -9, 7, 24],
@@ -2298,10 +2300,10 @@ export function buildTestRoom(scene: Scene): RoomDetailController {
   };
 
   for (const [x, z] of [
-    [-8.1, -28],
-    [-3.9, -28],
-    [-8.1, -16],
-    [-3.9, -16],
+    [-9.1, -28],
+    [-4.9, -28],
+    [-9.1, -16],
+    [-4.9, -16],
     [-14, -20.5],
     [8, -20.5],
     [0, 16],
@@ -2314,7 +2316,7 @@ export function buildTestRoom(scene: Scene): RoomDetailController {
     scene,
     "island-dock-deck",
     darkWood,
-    -6,
+    -7,
     0.12,
     -43.5,
     2.6,
@@ -2325,7 +2327,7 @@ export function buildTestRoom(scene: Scene): RoomDetailController {
     scene,
     "island-dock-beam-west",
     darkWood,
-    -7.1,
+    -8.1,
     0.02,
     -43.5,
     0.18,
@@ -2336,7 +2338,7 @@ export function buildTestRoom(scene: Scene): RoomDetailController {
     scene,
     "island-dock-beam-east",
     darkWood,
-    -4.9,
+    -5.9,
     0.02,
     -43.5,
     0.18,
@@ -2347,10 +2349,10 @@ export function buildTestRoom(scene: Scene): RoomDetailController {
 
   for (const [index, [x, z]] of (
     [
-      [-7.2, -40.2],
-      [-4.8, -40.2],
-      [-7.2, -46.8],
-      [-4.8, -46.8],
+      [-8.2, -40.2],
+      [-5.8, -40.2],
+      [-8.2, -46.8],
+      [-5.8, -46.8],
     ] as const
   ).entries()) {
     const post = MeshBuilder.CreateCylinder(
@@ -2363,7 +2365,7 @@ export function buildTestRoom(scene: Scene): RoomDetailController {
     islandAmbientMeshes.push(post);
   }
 
-  addIslandLantern(-6, -40.4, 0.26);
+  addIslandLantern(-7, -40.4, 0.26);
 
   roomDetails.trackMeshes("island", islandAmbientMeshes);
 
@@ -2513,7 +2515,7 @@ export function buildTestRoom(scene: Scene): RoomDetailController {
 
     const placements: NaturePlacement[] = [
       ...Array.from({ length: 10 }, (_, index) => ({
-        x: -6,
+        x: -7,
         y: 0.095,
         z: -33 + index * 2.45,
         width: 2.1,
@@ -2552,7 +2554,7 @@ export function buildTestRoom(scene: Scene): RoomDetailController {
   void Promise.all([load("canoe.glb"), load("canoe_paddle.glb")]).then(([canoe, paddle]) => {
     if (canoe) {
       const placements: NaturePlacement[] = [
-        { x: -9.2, y: -0.55, z: -45.2, width: 0.9, height: 0.5, depth: 3.2, rotation: 0 },
+        { x: -10.2, y: -0.55, z: -45.2, width: 0.9, height: 0.5, depth: 3.2, rotation: 0 },
         { x: 31, y: -0.02, z: 32, width: 0.9, height: 0.5, depth: 3.2, rotation: -1.1 },
       ];
       placeNatureModel(scene, roomDetails, canoe, "island-canoe", placements, true);
@@ -2560,7 +2562,7 @@ export function buildTestRoom(scene: Scene): RoomDetailController {
 
     if (paddle) {
       const placements: NaturePlacement[] = [
-        { x: -9.1, y: -0.45, z: -45.2, width: 0.16, height: 0.12, depth: 1.5, rotation: 0.2 },
+        { x: -10.1, y: -0.45, z: -45.2, width: 0.16, height: 0.12, depth: 1.5, rotation: 0.2 },
         { x: 30.3, y: 0.02, z: 32.8, width: 0.16, height: 0.12, depth: 1.5, rotation: -0.8 },
       ];
       placeNatureModel(scene, roomDetails, paddle, "island-paddle", placements, false);
@@ -2573,7 +2575,7 @@ export function buildTestRoom(scene: Scene): RoomDetailController {
     }
 
     const placements: NaturePlacement[] = Array.from({ length: 7 }, (_, index) => ({
-      x: -6,
+      x: -7,
       y: 0.18,
       z: -40.2 - index * 1.15,
       width: 2.5,
@@ -2609,7 +2611,7 @@ export function buildTestRoom(scene: Scene): RoomDetailController {
       roomDetails,
       model,
       "island-dock-sign",
-      [{ x: -3.3, y: 0.06, z: -39.7, width: 0.9, height: 1.25, depth: 0.2, rotation: -0.45 }],
+      [{ x: -4.3, y: 0.06, z: -39.7, width: 0.9, height: 1.25, depth: 0.2, rotation: -0.45 }],
       false,
     );
   });
