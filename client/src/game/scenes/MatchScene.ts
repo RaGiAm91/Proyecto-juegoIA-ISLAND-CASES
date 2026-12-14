@@ -701,7 +701,7 @@ export class MatchScene {
             }
           : null,
     );
-    this.roomDetails.update(zoneId);
+    this.roomDetails.update(zoneId, !this.viewedArena);
     this.exterior.setActive(zoneId === "island");
     this.exterior.update(realDt);
     this.ambientAudio.setZone(
