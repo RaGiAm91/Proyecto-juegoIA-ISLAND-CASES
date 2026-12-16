@@ -72,6 +72,7 @@ import { buildSky } from "../world/buildSky";
 import { createGroundProbe } from "../world/groundHeight";
 import { buildTestRoom, type RoomDetailController } from "../world/buildTestRoom";
 import { createHostNpc, type HostNpc } from "../world/HostNpc";
+import { createLobbyNight, type LobbyNight } from "../world/LobbyNight";
 import { loadProps } from "../world/loadProps";
 import { MANSION_PROPS } from "../world/props";
 import { CAMERA_SENSITIVITY, CameraRig } from "./CameraRig";
@@ -164,6 +165,8 @@ export class MatchScene {
   private readonly arenas: ArenaManager;
   private readonly effects: Effects;
   private readonly host: HostNpc;
+  private readonly lobbyNight: LobbyNight;
+  private readonly pipeline: DefaultRenderingPipeline;
   private readonly shadows: ShadowGenerator | null;
   private readonly moon: DirectionalLight | null;
   private readonly roomDetails: RoomDetailController;
@@ -308,6 +311,7 @@ export class MatchScene {
     pipeline.imageProcessing.contrast = 1.25;
     pipeline.imageProcessing.exposure = 1.15;
 
+    this.pipeline = pipeline;
     this.effects = new Effects(this.scene, this.rig, pipeline);
     this.arenas = new ArenaManager(this.scene);
     this.host = createHostNpc(this.scene);
@@ -323,6 +327,8 @@ export class MatchScene {
     } else {
       this.shadows = null;
     }
+
+    this.lobbyNight = createLobbyNight(this.scene);
 
     for (const mesh of this.scene.meshes) {
       if (/floor|island-grass|island-sand|island-paths|plaza/.test(mesh.name)) {
@@ -746,7 +752,10 @@ export class MatchScene {
 
   private updateEnvironment(zoneId: string | null): void {
     const outdoors = !this.viewedArena && (zoneId === "island" || zoneId === null);
-    const density = this.viewedArena ? 0.012 : outdoors ? 0.016 : 0.028;
+    const lobby = this.network.state?.phase === MATCH_PHASES.LOBBY;
+    this.lobbyNight.set(lobby);
+    this.pipeline.imageProcessing.vignetteWeight = lobby ? 1.8 : 2.4;
+    const density = this.viewedArena ? 0.012 : outdoors ? (lobby ? 0.01 : 0.016) : 0.028;
     this.scene.fogDensity += (density - this.scene.fogDensity) * 0.08;
   }
 
