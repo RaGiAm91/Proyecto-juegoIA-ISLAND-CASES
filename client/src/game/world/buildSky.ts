@@ -29,20 +29,22 @@ function unlit(scene: Scene, name: string, texture: DynamicTexture): StandardMat
   return material;
 }
 
-function skyTexture(scene: Scene): DynamicTexture {
+const SKY_STOPS = ["#04060D", "#0A1020", "#1A2440", "#27314C", "#07080C", "#030304"] as const;
+const SKY_OFFSETS = [0, 0.3, 0.45, 0.5, 0.55, 1] as const;
+
+export function createSkyTexture(
+  scene: Scene,
+  name: string,
+  stops: readonly string[],
+): DynamicTexture {
   const width = 2048;
   const height = 1024;
-  const texture = new DynamicTexture("sky-texture", { width, height }, scene, true);
+  const texture = new DynamicTexture(name, { width, height }, scene, true);
   const ctx = texture.getContext() as unknown as CanvasRenderingContext2D;
   ctx.translate(0, height);
   ctx.scale(1, -1);
   const gradient = ctx.createLinearGradient(0, 0, 0, height);
-  gradient.addColorStop(0, "#04060D");
-  gradient.addColorStop(0.3, "#0A1020");
-  gradient.addColorStop(0.45, "#1A2440");
-  gradient.addColorStop(0.5, "#27314C");
-  gradient.addColorStop(0.55, "#07080C");
-  gradient.addColorStop(1, "#030304");
+  SKY_OFFSETS.forEach((offset, index) => gradient.addColorStop(offset, stops[index]!));
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, width, height);
 
@@ -105,7 +107,7 @@ export function buildSky(scene: Scene): Mesh[] {
     { diameter: SKY_RADIUS * 2, segments: 24, sideOrientation: Mesh.BACKSIDE },
     scene,
   );
-  dome.material = unlit(scene, "sky-material", skyTexture(scene));
+  dome.material = unlit(scene, "sky-material", createSkyTexture(scene, "sky-texture", SKY_STOPS));
   dome.infiniteDistance = true;
   dome.isPickable = false;
   dome.applyFog = false;
