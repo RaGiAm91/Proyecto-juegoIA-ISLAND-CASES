@@ -83,11 +83,20 @@ function signTexture(scene: Scene): DynamicTexture {
   ctx.strokeRect(14, 14, 996, 228);
   ctx.lineWidth = 2;
   ctx.strokeRect(28, 28, 968, 200);
-  ctx.fillStyle = "#F3D98B";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = "700 92px 'Josefin Sans', Georgia, serif";
+  ctx.shadowColor = "#D6A84A";
+  ctx.shadowBlur = 36;
+  ctx.fillStyle = "#E6C46A";
   ctx.fillText("BLACKWOOD", 512, 118);
+  ctx.shadowBlur = 14;
+  ctx.strokeStyle = "#FFF0B8";
+  ctx.lineWidth = 2;
+  ctx.strokeText("BLACKWOOD", 512, 118);
+  ctx.fillStyle = "#FFF6D6";
+  ctx.fillText("BLACKWOOD", 512, 118);
+  ctx.shadowBlur = 0;
   ctx.font = "600 34px 'Josefin Sans', Georgia, serif";
   ctx.fillStyle = "#C9A45C";
   ctx.fillText("♠   ♥   1954   ♦   ♣", 512, 190);
@@ -388,13 +397,91 @@ export function buildExterior(scene: Scene): Exterior {
   const sign = MeshBuilder.CreatePlane("facade-sign", { width: 4.6, height: 1.15 }, scene);
   const signMaterial = new StandardMaterial("facade-sign-material", scene);
   const signTex = signTexture(scene);
-  signTex.level = 1.15;
+  signTex.level = 2.2;
   signMaterial.emissiveTexture = signTex;
   signMaterial.diffuseColor = Color3.Black();
   signMaterial.specularColor = Color3.Black();
   signMaterial.disableLighting = true;
   sign.position.set(doorX, 4.7, doorZ - 2.72);
   add(sign, signMaterial);
+
+  const neonLights: PointLight[] = [];
+  for (const [name, x] of [
+    ["facade-sign-neon-left", doorX - 1.6],
+    ["facade-sign-neon-right", doorX + 1.6],
+  ] as const) {
+    const neon = new PointLight(name, new Vector3(x, 4.7, doorZ - 3.1), scene);
+    neon.diffuse = Color3.FromHexString("#F0C45A");
+    neon.intensity = 6;
+    neon.range = 8;
+    neonLights.push(neon);
+  }
+
+  const arrowTexture = new DynamicTexture(
+    "facade-sign-arrow-texture",
+    { width: 128, height: 128 },
+    scene,
+    true,
+  );
+  const arrowCtx = arrowTexture.getContext() as unknown as CanvasRenderingContext2D;
+  arrowCtx.clearRect(0, 0, 128, 128);
+  const drawArrow = (): void => {
+    arrowCtx.beginPath();
+    arrowCtx.moveTo(64, 110);
+    arrowCtx.lineTo(32, 76);
+    arrowCtx.lineTo(52, 76);
+    arrowCtx.lineTo(52, 12);
+    arrowCtx.lineTo(76, 12);
+    arrowCtx.lineTo(76, 76);
+    arrowCtx.lineTo(96, 76);
+    arrowCtx.closePath();
+  };
+  arrowCtx.save();
+  arrowCtx.shadowColor = "#D6A84A";
+  arrowCtx.shadowBlur = 24;
+  arrowCtx.fillStyle = "#F3D36A";
+  drawArrow();
+  arrowCtx.fill();
+  arrowCtx.restore();
+  arrowCtx.save();
+  arrowCtx.shadowColor = "#FFF2B0";
+  arrowCtx.shadowBlur = 8;
+  arrowCtx.strokeStyle = "#FFF8D8";
+  arrowCtx.lineWidth = 3;
+  drawArrow();
+  arrowCtx.stroke();
+  arrowCtx.fillStyle = "#FFF8D8";
+  arrowCtx.fill();
+  arrowCtx.restore();
+  arrowTexture.update();
+  arrowTexture.hasAlpha = true;
+
+  const arrowMaterial = new StandardMaterial("facade-sign-arrow-material", scene);
+  arrowMaterial.diffuseTexture = arrowTexture;
+  arrowMaterial.emissiveTexture = arrowTexture;
+  arrowMaterial.opacityTexture = arrowTexture;
+  arrowMaterial.diffuseColor = Color3.Black();
+  arrowMaterial.specularColor = Color3.Black();
+  arrowMaterial.disableLighting = true;
+  arrowMaterial.backFaceCulling = false;
+
+  const signArrow = MeshBuilder.CreatePlane(
+    "facade-sign-arrow",
+    { width: 0.7, height: 0.9 },
+    scene,
+  );
+  signArrow.position.set(doorX, 3.82, doorZ - 2.73);
+  add(signArrow, arrowMaterial);
+
+  const arrowNeon = new PointLight(
+    "facade-sign-arrow-neon",
+    new Vector3(doorX, 3.82, doorZ - 3.1),
+    scene,
+  );
+  arrowNeon.diffuse = Color3.FromHexString("#F0C45A");
+  arrowNeon.intensity = 4;
+  arrowNeon.range = 5;
+  neonLights.push(arrowNeon);
 
   const glowRing = glowMaterial(scene, "facade-door-glow", "#FFB35C", 1.4);
   boxAt(
@@ -505,6 +592,10 @@ export function buildExterior(scene: Scene): Exterior {
         light.setEnabled(next);
       }
 
+      for (const light of neonLights) {
+        light.setEnabled(next);
+      }
+
       for (const system of smoke) {
         if (next) {
           system.start();
@@ -519,6 +610,10 @@ export function buildExterior(scene: Scene): Exterior {
       for (const light of lights) {
         light.intensity = 9 * flicker;
       }
+      const neonFlicker = 0.92 + Math.sin(time * 5.7) * 0.05 + Math.sin(time * 18.0) * 0.03;
+      for (const light of neonLights) {
+        light.intensity = 6 * neonFlicker;
+      }
     },
     dispose() {
       for (const system of smoke) {
@@ -526,6 +621,10 @@ export function buildExterior(scene: Scene): Exterior {
       }
 
       for (const light of lights) {
+        light.dispose();
+      }
+
+      for (const light of neonLights) {
         light.dispose();
       }
 
