@@ -4,6 +4,8 @@ Juego 3D multijugador de supervivencia en la mansión Blackwood, una isla de 195
 parejas: un anfitrión enmascarado explica las reglas, se vota la sala, se juegan 4 de las 6 pruebas y solo una
 pareja sale viva. Si juegas solo, la IA completa tu pareja y el resto de la partida.
 
+**Juega online:** https://proyecto-juego-ia-island-cases-clie.vercel.app/
+
 ## Cómo jugar (una sola orden)
 
 Requisitos: Node.js 24+ y npm 11+ (Windows, macOS o Linux).
